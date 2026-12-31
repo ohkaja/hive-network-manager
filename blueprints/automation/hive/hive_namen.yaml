@@ -1,0 +1,59 @@
+blueprint:
+  name: HIVE – FRITZ!Box-Namen abgleichen
+  description: Einseitiger Namensabgleich über die HIVE-App ab 0.4.1. Beide Zugangsdaten in den App-Optionen eintragen.
+  domain: automation
+  input:
+    hive_app:
+      name: Installierte HIVE-App
+      selector:
+        app: {}
+    source:
+      name: Quellbox · IPv4
+      selector:
+        text: {}
+    target:
+      name: Zielbox · IPv4
+      selector:
+        text: {}
+    sync_time:
+      name: Tägliche Ausführung
+      default: "04:15:00"
+      selector:
+        time: {}
+    operation:
+      name: Betriebsart
+      default: preview
+      selector:
+        select:
+          options:
+            - label: Nur Vorschau
+              value: preview
+            - label: Namen auf der Zielbox ändern
+              value: apply
+    manual_only:
+      name: Nur manuell vergebene Quellnamen
+      default: true
+      selector:
+        boolean: {}
+    exclude:
+      name: Ausgenommene MAC-Adressen
+      description: Pro Eintrag eine MAC mit Doppelpunkten.
+      default: []
+      selector:
+        text:
+          multiple: true
+triggers:
+  - trigger: time
+    at: !input sync_time
+actions:
+  - action: hassio.app_stdin
+    data:
+      app: !input hive_app
+      input:
+        command: sync_names
+        source: !input source
+        target: !input target
+        mode: !input operation
+        manual_only: !input manual_only
+        exclude: !input exclude
+mode: single
