@@ -1,0 +1,19 @@
+configuration:
+  accounts:
+    name: FRITZ!Box-Zugänge für Automationen
+    description: Nur für den automatischen Abgleich. Diese Zugänge gelten auch nach einem Neustart.
+    fields:
+      host:
+        name: IPv4-Adresse
+      user:
+        name: FRITZ!Box-Benutzer
+      mac:
+        name: Haupt-MAC der Box
+      password:
+        name: FRITZ!Box-Kennwort
+  max_changes:
+    name: Maximale Änderungen pro Lauf
+    description: Bei Überschreitung stoppt der gesamte Lauf vor dem ersten Schreibzugriff.
+  fixed_source:
+    name: Feste Quellbox
+    description: Nur Automationen mit dieser Quell-IP zulassen. Leer lassen für freie Wahl.
