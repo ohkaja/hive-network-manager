@@ -1,0 +1,25 @@
+name: HIVE Network Manager
+slug: hive_network
+version: "0.4.2"
+description: FRITZ!Box-Geräte vergleichen, Namen synchronisieren und DHCP verwalten.
+arch: [amd64, aarch64]
+startup: application
+boot: auto
+init: false
+ingress: true
+ingress_port: 8099
+panel_admin: true
+panel_title: HIVE
+panel_icon: mdi:lan
+stdin: true
+options:
+  accounts: []
+  max_changes: 10
+schema:
+  fixed_source: "str?"
+  accounts:
+    - host: str
+      mac: str
+      user: str
+      password: password
+  max_changes: int(1,100)

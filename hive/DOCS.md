@@ -1,0 +1,38 @@
+# HIVE in Home Assistant
+
+Die Seitenleiste öffnet die Verwaltung über Ingress. Für die interaktive Verwaltung die Boxen in HIVE hinzufügen. Diese Anmeldung endet beim Sperren bzw. Neustart.
+
+## Automatischer Namensabgleich
+
+Mit fixed_source in den App-Optionen lässt sich die Quell-IP festlegen. Andere Richtungen werden vor der Anmeldung abgewiesen. Die Sperre gilt nur für Automationen.
+
+1. In der App-Konfiguration unter accounts je Box host, mac, user und password speichern und die App neu starten. Als mac dient die Haupt-MAC aus der HIVE-Boxkarte. Bei abweichender MAC stoppt der Auftrag. Die Zugangsdaten werden für jeden Lauf separat verwendet. Die Quelle benötigt Lesezugriff auf die Geräteeinstellungen und das Ziel zusätzlich Schreibzugriff.
+2. Die Datei blueprints/automation/hive/hive_namen.yaml aus dem Repository unter /config/blueprints/automation/hive/ speichern. Automationen neu laden, eine Automation aus der Blaupause erstellen und die installierte HIVE-App auswählen.
+3. Über „Aktionen ausführen“ einmal manuell starten. Danach in HIVE unter FRITZ!Box-Verwaltung → Letzten Lauf anzeigen die Vorschau ansehen. Die Aktion sendet den Auftrag asynchron. Ein erfolgreicher HA-Aufruf bestätigt nur die Übergabe. Im Bericht auf die Uhrzeit achten.
+4. Zum Schreiben die Betriebsart der Blaupause ändern oder in der Automation unter actions → data → input den Wert mode von preview auf apply setzen. Das äußere mode bleibt single. Der Zeitplan folgt der Home-Assistant-Zeitzone.
+
+Beispiel für einen direkten Test unter Entwicklerwerkzeuge → Aktionen
+
+```yaml
+action: hassio.app_stdin
+data:
+  app: local_hive_network
+  input:
+    command: sync_names
+    source: "192.168.10.2"
+    target: "192.168.10.1"
+    mode: preview
+    manual_only: true
+    exclude: []
+```
+
+Der lokale App-Bezeichner ist local_hive_network. Bei abweichender Installation die App in Home Assistant auswählen. Kein Kennwort in der Automation eintragen.
+
+## Verhalten
+
+- Nur vorhandene Zielprofile mit gleicher eindeutiger Haupt-MAC und gleicher eindeutiger IPv4 kommen infrage. Fehlende Geräte, abweichende Adressen, Mesh-Profile, MAC-Gruppen, PC-Platzhalter und Namenskonflikte werden ausgelassen. Inaktive eindeutige Profile können berücksichtigt werden.
+- manual_only ist standardmäßig true. Mit false werden auch automatisch erkannte gültige Namen berücksichtigt. exclude akzeptiert eine Liste von MAC-Adressen wie ["02:00:00:00:00:42"]. Konfigurierte Boxen und ausgeschlossene Geräte bleiben außen vor.
+- In apply überschreibt der Quellname auch manuell abweichende Namen am Ziel. Nur friendly_name wird geschrieben. Kein Löschen, kein Ändern der IP oder DHCP-Reservierung. Gegenläufige Automationen vermeiden.
+- max_changes begrenzt den gesamten Lauf. Oberhalb des Limits wird nichts geschrieben. Bei Fehlern während der Übernahme stoppt HIVE. Bereits bestätigte Änderungen bleiben bestehen. Keine automatische Rücknahme. Bei „Status offen“ das Gerät kontrollieren.
+- Die letzte Auswertung liegt in /data/sync.json, das Schreibjournal in /data/journal.jsonl. Der Automationszugriff läuft unabhängig von der Webanmeldung. Sperren oder Entfernen in der Weboberfläche beendet ihn nicht. Zum Abschalten die Automation deaktivieren und bei Bedarf die Zugangsdaten aus der App-Konfiguration entfernen.
+- Die HA-Optionen enthalten dauerhafte Kennwörter. Zugriff auf HA, App-Daten und Backups beschränken. Die FRITZ!Box-Verbindung verwendet HTTP im vertrauenswürdigen LAN. Vor dem ersten Schreiblauf die Zielbox sichern.

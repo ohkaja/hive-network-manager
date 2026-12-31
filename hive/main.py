@@ -1,0 +1,504 @@
+import contextlib
+from topology import views
+import ipaddress
+import json
+import os
+import re
+import secrets
+import threading
+import time
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse, JSONResponse
+
+from roles import detect, lookup, resolve
+from concurrent.futures import ThreadPoolExecutor
+from router import Stop, check, connect, normalize
+
+app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
+ha = os.getenv("INGRESS") == "1"
+demo = os.getenv("DEMO") == "1" and not ha
+folder = Path("/data" if ha else os.getenv("HIVE_DATA", ".hive"))
+folder.mkdir(mode=0o700, exist_ok=True)
+config = folder / "boxes.json"
+boxes = (
+    {} if demo or not config.exists() else json.loads(config.read_text(encoding="utf8"))
+)
+keys = {}
+plans = {}
+lock = threading.Lock()
+if demo:
+    from simulation import boxes, connect, detect, keys, lookup
+
+
+def save():
+    if not demo:
+        temp = config.with_suffix(".tmp")
+        temp.write_text(json.dumps(boxes), encoding="utf8")
+        temp.replace(config)
+
+
+@app.middleware("http")
+async def guard(req: Request, nextcall):
+    if ha:
+        allowed = req.client.host == "172.30.32.2"
+    else:
+        allowed = req.client.host in ("127.0.0.1", "::1") and req.headers.get(
+            "host", ""
+        ).split(":")[0] in ("localhost", "127.0.0.1")
+    if not allowed or (req.method != "GET" and req.headers.get("x-hive") != "1"):
+        return JSONResponse({"error": "Zugriff gesperrt"}, 403)
+    r = await nextcall(req)
+    r.headers["Cache-Control"] = "no-store"
+    r.headers["Referrer-Policy"] = "no-referrer"
+    r.headers["Content-Security-Policy"] = (
+        "default-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; object-src 'none'"
+    )
+    return r
+
+
+@app.get("/")
+def index():
+    return FileResponse("index.html")
+
+
+@app.get("/{asset}")
+def files(asset: str):
+    if asset in ("ui.js", "style.css"):
+        return FileResponse(asset)
+    return JSONResponse({}, 404)
+
+
+def ip(value):
+    addr = ipaddress.IPv4Address(value)
+    check(
+        any(
+            addr in ipaddress.ip_network(net)
+            for net in ("192.168.0.0/16", "10.0.0.0/8", "172.16.0.0/12")
+        )
+        and addr not in ipaddress.ip_network("172.30.32.0/23"),
+        "Private Heimnetzadresse erforderlich.",
+    )
+    return addr
+
+
+def goodmac(value):
+    return (
+        re.fullmatch("(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}", value)
+        and value != "00:00:00:00:00:00"
+        and not int(value[:2], 16) % 2
+    )
+
+
+def macs(row):
+    return {row["mac"].upper()} | {
+        x.strip().upper() for x in row["maclist"].split(",") if x.strip()
+    }
+
+
+def inventory(c, b):
+    rows = c.rows()
+    own = [x for x in rows if x["ip"] == b["host"]]
+    check(
+        len(own) == 1 and goodmac(own[0]["mac"]),
+        "Box nicht eindeutig in eigener Liste.",
+    )
+    mac = own[0]["mac"].upper()
+    check(b.get("mac", mac) == mac, "MAC der Box hat sich geändert.")
+    b["mac"] = mac
+    b["name"] = own[0]["name"] or b["host"]
+    return rows
+
+
+def status(focus=None, report=lambda i: None, loaded=None):
+    def read(pair):
+        h, b = pair
+        item = dict(b, rows=[], locked=h not in keys)
+        if h in keys:
+            try:
+                if h == focus:
+                    rows = loaded
+                    roles = detect(b, keys[h], report)
+                else:
+                    with connect(b, keys[h]) as c:
+                        rows = inventory(c, b)
+                    roles = detect(b, keys[h])
+                item.update(b, rows=rows, **roles)
+            except Exception as e:
+                item["error"] = (
+                    str(e)
+                    if isinstance(e, Stop)
+                    else "Abfrage fehlgeschlagen. Verbindung und FRITZ!OS prüfen."
+                )
+                keys.pop(h, None)
+                item["locked"] = True
+        return item
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        items = list(pool.map(read, boxes.items()))
+    report(7)
+    resolve(items)
+    return dict(boxes=items, demo=demo, maps=views(items), assistant=ha)
+
+
+def details(c, row):
+    d = c.rest(row["UID"])
+    check(normalize(d) == row, "Liste und Detaildaten weichen ab. Neu laden.")
+    groups = d["iplist"] or []
+    check(isinstance(groups, list), "Unbekannte IP-Liste.")
+    ips = sorted(
+        {x["ip"] for g in groups for x in g["entry"] if x["addrtype"] == "IPv4"}
+    )
+    return d, ips
+
+
+def repeater(row, d):
+    return bool(
+        re.search(
+            r"(?:^|[- ])rpt[-_ ]?\d+|repeater",
+            " ".join([row["name"], row["friendly_name"], str(d.get("modelname", ""))]),
+            re.I,
+        )
+    )
+
+
+def inspect_target(c, b, req, target):
+    rows = inventory(c, b)
+    matches = [r for r in rows if r["UID"] == target["uid"]]
+    check(
+        len(matches) == 1 and matches[0] == target["row"],
+        "Gerät wurde geändert. Bitte neu laden.",
+    )
+    row = matches[0]
+    mac = row["mac"].upper()
+    retire = req["op"] == "retire"
+    aliases = macs(row)
+    check(
+        goodmac(mac)
+        and mac == req["mac"]
+        and (aliases == {mac} or (retire and all(goodmac(a) for a in aliases))),
+        "Mehrere oder unklare MAC-Adressen. Manuell prüfen.",
+    )
+    check(
+        not any(aliases & macs(x) for x in rows if x != row),
+        "MAC in mehreren Profilen.",
+    )
+    check(
+        not aliases.intersection(v["mac"] for v in boxes.values())
+        and row["ip"] not in boxes,
+        "Verwaltete Box geschützt.",
+    )
+    d, ips = details(c, row)
+    if retire:
+        check(repeater(row, d), "Keine Repeater-Kennung.")
+        check(not set(ips).intersection(boxes), "Verwaltete Box geschützt.")
+    check(
+        retire
+        or (
+            not d.get("nexuspeer_UID")
+            and not re.search(
+                r"fritz!|(?:^|[- ])rpt[-_ ]?\d+|repeater",
+                str(d.get("modelname", "")) + " " + row["name"],
+                re.IGNORECASE,
+            )
+        ),
+        "Mesh- oder Infrastrukturprofil geschützt.",
+    )
+    check(
+        not row["ip"] or not any(x != row and x["ip"] == row["ip"] for x in rows),
+        "IP mehrfach belegt.",
+    )
+    flags = d["modification_flags"].split(",")
+    op = req["op"]
+    body = {}
+    if op == "name":
+        name = req["value"].strip()
+        check(
+            re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?", name),
+            "1–63 Zeichen, Buchstaben ohne Umlaute, Ziffern und Bindestrich.",
+        )
+        check("friendly_name_editable" in flags, "Name nicht bearbeitbar.")
+        check(
+            not any(
+                name.lower() in [x["name"].lower(), x["friendly_name"].lower()]
+                for x in rows
+                if x != row
+            ),
+            "Name bereits vergeben.",
+        )
+        body = {"friendly_name": name}
+    elif op in ("reserve", "release"):
+        roles = detect(b, keys[b["host"]])
+        check(roles["dhcp"] is True, "DHCP-Server nicht bestätigt.")
+        check(
+            row["static_dhcp"] in ("0", "1") and set(ips) == {row["ip"]},
+            "Keine eindeutige IPv4-Zuordnung.",
+        )
+        if op == "release":
+            check(row["static_dhcp"] == "1", "Keine Reservierung.")
+            body = {"static_dhcp": "0"}
+        else:
+            addr = ip(req["value"])
+            check(roles["mask"], "Subnetzmaske fehlt.")
+            net = ipaddress.ip_network(b["host"] + "/" + roles["mask"], strict=False)
+            check(
+                addr in net
+                and addr not in (net.network_address, net.broadcast_address)
+                and str(addr) not in boxes,
+                "Ungültige Zieladresse.",
+            )
+            check(
+                not any(x["ip"] == str(addr) and x != row for x in rows),
+                "Ziel-IP schon zugeordnet.",
+            )
+            if str(addr) != row["ip"]:
+                check(
+                    str(addr) not in roles.get("reserved", []),
+                    "Adresse laut TR-064 reserviert.",
+                )
+                check(
+                    lookup(b["host"], str(addr), True) == [],
+                    "PTR vorhanden oder DNS-Abfrage fehlgeschlagen.",
+                )
+            body = {"ip": str(addr), "static_dhcp": "1"}
+    elif op in ("delete", "retire"):
+        check(
+            row["active"] == "0" and row["static_dhcp"] == "0",
+            "Aktive Geräte und Reservierungen geschützt.",
+        )
+        for k in (
+            "blocked",
+            "myfritz_enabled",
+            "igd_fw_cnt_pcp",
+            "igd_fw_cnt_upnp",
+            "allow_pcp_and_upnp",
+            "manu_name",
+        ):
+            if retire and k == "manu_name" and str(d.get(k)) == "1":
+                continue
+            check(str(d.get(k)) == "0", "Schutz oder unbekannter Wert bei " + k)
+        for k in (
+            "mesh_UIDs",
+            "nexuspeer_UID",
+            "forwardrules_UIDs",
+            "ipv6firewallrules_UIDs",
+            "user_UIDs",
+            "wlan_UIDs",
+        ):
+            if retire and k in ("wlan_UIDs", "nexuspeer_UID", "mesh_UIDs") and k in d:
+                continue
+            check(
+                k in d and d[k] in ("", []), "Zuordnung oder unbekannter Wert bei " + k
+            )
+        check(
+            ("device_deleteable" in flags and str(d["deleteable"]) == "1")
+            or (
+                retire
+                and "device_deleteable_with_config_change" in flags
+                and str(d["deleteable"]) in ("2", "4")
+            ),
+            "Profil mit Sonderkonfiguration geschützt.",
+        )
+    else:
+        raise Stop("Aktion unbekannt.")
+    return dict(
+        box=b["host"],
+        before=row,
+        ipv4=ips,
+        body=body,
+        method="DELETE" if op in ("delete", "retire") else "PUT",
+        links={
+            k: d.get(k)
+            for k in (
+                "mesh_UIDs",
+                "nexuspeer_UID",
+                "wlan_UIDs",
+                "modelname",
+                "manu_name",
+                "deleteable",
+            )
+        }
+        if retire
+        else {},
+        flags=flags,
+    )
+
+
+def change(req, expect=None):
+    targets = req["targets"]
+    check(
+        0 < len(targets) <= len(boxes)
+        and len({t["box"] for t in targets}) == len(targets),
+        "Zielauswahl prüfen.",
+    )
+    check(req["op"] == "name" or len(targets) == 1, "Nur ein Ziel zulässig.")
+    result = []
+    with contextlib.ExitStack() as stack:
+        jobs = []
+        for t in targets:
+            h = t["box"]
+            b = boxes[h]
+            c = stack.enter_context(connect(b, keys[h]))
+            preview = inspect_target(c, b, req, t)
+            result.append(preview)
+            jobs.append((c, b, t, preview))
+        if expect is None:
+            return result
+        check(expect == result, "Zustand geändert. Vorschau erneuern.")
+        messages = []
+        for c, b, t, p in jobs:
+            try:
+                check(inspect_target(c, b, req, t) == p, "Profil geändert.")
+                if not demo:
+                    with (folder / "journal.jsonl").open("a", encoding="utf8") as f:
+                        f.write(json.dumps(dict(time=time.time(), plan=p)) + "\n")
+                c.rest(t["uid"], p["method"], p["body"] or None)
+                msg = "HTTP 200 · Löschung angenommen"
+                if p["method"] == "PUT":
+                    after = c.rest(t["uid"])
+                    check(
+                        after["mac"] == p["before"]["mac"]
+                        and all(str(after.get(k)) == v for k, v in p["body"].items()),
+                        "HTTP 200, Zielwerte noch nicht bestätigt. Profil prüfen.",
+                    )
+                    msg = "Zielwerte zurückgelesen"
+                messages.append(b["host"] + " · " + msg)
+            except Exception as e:
+                messages.append(
+                    b["host"]
+                    + " · "
+                    + (str(e) if isinstance(e, Stop) else "Status unklar. Neu laden.")
+                    + " Weitere Schritte gestoppt."
+                )
+                break
+    return messages
+
+
+def dispatch(q, report=lambda i: None):
+    now = time.monotonic()
+    for k in list(plans):
+        if plans[k][0] < now:
+            del plans[k]
+    action = q["action"]
+    if action == "sync_report":
+        path = folder / "sync.json"
+        return {
+            "report": json.loads(path.read_text(encoding="utf8"))
+            if ha and path.exists()
+            else None
+        }
+    if action == "status":
+        return status()
+    if action == "preview":
+        preview = change(q)
+        token = secrets.token_urlsafe(24)
+        plans[token] = (now + 90, q, preview)
+        return dict(token=token, preview=preview)
+    if action == "apply":
+        item = plans.pop(q["token"], None)
+        check(item, "Vorschau abgelaufen. Erneut prüfen.")
+        return dict(messages=change(item[1], item[2]))
+    h = str(ip(q["host"]))
+    if action == "dns":
+        check(
+            h in keys and re.fullmatch("[A-Za-z0-9-]{1,63}", q["name"]),
+            "DNS-Name oder Box ungültig.",
+        )
+        return dict(
+            a=lookup(h, q["name"] + ".fritz.box"), ptr=lookup(h, str(ip(q["ip"])), True)
+        )
+    if action == "detail":
+        b = boxes[h]
+        with connect(b, keys[h]) as c:
+            (r,) = [r for r in inventory(c, b) if r == q["row"]]
+            d, ips = details(c, r)
+            return dict(
+                ipv4=ips,
+                neighbor=d.get("neighbour_name"),
+                mesh=d.get("mesh_UIDs"),
+                manual=d.get("manu_name"),
+                repeater=repeater(r, d),
+                nexus=d.get("nexuspeer_UID"),
+                model=d.get("modelname"),
+                rules=d.get("forwardrules_UIDs"),
+            )
+    check(not demo, "Im Demomodus sind die Boxen vorgegeben.")
+    plans.clear()
+    if action == "add":
+        b = dict(boxes.get(h, {}), host=h, user=q["user"].strip())
+        check(b["user"] and q["password"], "Zugangsdaten fehlen.")
+        report(1)
+        with connect(b, q["password"]) as c:
+            report(2)
+            loaded = inventory(c, b)
+        check(
+            not any(x != h and v["mac"] == b["mac"] for x, v in boxes.items()),
+            "Box bereits vorhanden.",
+        )
+        boxes[h] = b
+        keys[h] = q["password"]
+        save()
+        return status(h, report, loaded)
+    elif action in ("remove", "lock"):
+        keys.pop(h, None)
+        if action == "remove":
+            boxes.pop(h, None)
+            save()
+    else:
+        raise Stop("Unbekannte Aktion.")
+    return status()
+
+
+@app.post("/api")
+def api(q: dict):
+    ticket = q.get("ticket")
+    if q.get("action") == "progress":
+        return {"stage": progress.get(str(ticket), 0)}
+    if (
+        q.get("action") == "add"
+        and isinstance(ticket, str)
+        and re.fullmatch("[a-f0-9]{32}", ticket)
+    ):
+        try:
+            return handle(q, lambda stage: progress.update({ticket: stage}))
+        finally:
+            progress.pop(ticket, None)
+    return handle(q)
+
+
+progress = {}
+
+
+def handle(q, report=lambda i: None):
+    with lock:
+        try:
+            return dispatch(q, report)
+        except Stop as e:
+            return JSONResponse({"error": str(e)}, 400)
+        except Exception:
+            return JSONResponse(
+                {
+                    "error": "Eingabe, Box-Verbindung oder Antwortformat prüfen. Bei Schreibversuch Zustand neu laden."
+                },
+                400,
+            )
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    if ha:
+        import namesync, sys
+
+        threading.Thread(
+            target=namesync.listen, args=(sys.modules[__name__],), daemon=True
+        ).start()
+
+    uvicorn.run(
+        app,
+        host="0.0.0.0" if ha else "127.0.0.1",
+        port=8099,
+        proxy_headers=False,
+        access_log=False,
+    )

@@ -1,0 +1,242 @@
+"""Supervisor stdin commands. Only friendly_name may be written."""
+
+import json
+import os
+import re
+import time
+from datetime import datetime, timezone
+from router import Stop, check, normalize
+
+
+def run(core, options, command, report):
+    check(
+        isinstance(command, dict) and command.get("command") == "sync_names",
+        "Unbekannter Befehl.",
+    )
+    check(
+        set(command) <= set("command source target mode manual_only exclude".split()),
+        "Unbekanntes Feld im Auftrag.",
+    )
+    src, dst = command.get("source"), command.get("target")
+    mode = command.get("mode", "preview")
+    manual = command.get("manual_only", True)
+    exclude = command.get("exclude", [])
+    check(
+        mode in ("preview", "apply") and type(manual) is bool,
+        "Modus oder manual_only ungültig.",
+    )
+    check(
+        isinstance(exclude, list)
+        and all(isinstance(m, str) and core.goodmac(m) for m in exclude),
+        "Ausschlussliste ungültig.",
+    )
+    check(
+        isinstance(src, str) and isinstance(dst, str) and src != dst,
+        "Zwei unterschiedliche IP-Adressen erforderlich.",
+    )
+    src, dst = str(core.ip(src)), str(core.ip(dst))
+    report.update(source=src, target=dst, mode=mode, manual_only=manual)
+    fixed = options.get("fixed_source")
+    check(not fixed or fixed == src, "Andere Quellbox gesperrt. Feste Quelle in den App-Optionen prüfen.")
+    accounts = {}
+    for entry in options.get("accounts", []):
+        host = str(core.ip(entry["host"]))
+        mac = entry["mac"].upper().strip()
+        check(
+            core.goodmac(mac)
+            and host not in accounts
+            and entry["user"].strip()
+            and entry["password"],
+            "App-Zugänge prüfen.",
+        )
+        check(all(mac != b["mac"] for b in accounts.values()), "Doppelte Box-MAC.")
+        accounts[host] = dict(
+            host=host, user=entry["user"].strip(), mac=mac, password=entry["password"]
+        )
+    check(
+        src in accounts and dst in accounts,
+        "Quelle und Ziel in den App-Zugängen hinterlegen.",
+    )
+    protected = (
+        {b["mac"] for b in accounts.values()}
+        | {m.upper() for m in exclude}
+        | {b["mac"] for b in core.boxes.values()}
+    )
+    limit = options.get("max_changes", 10)
+    check(type(limit) is int and 1 <= limit <= 100, "Änderungslimit ungültig.")
+    s, t = accounts[src], accounts[dst]
+    changes = report["changes"]
+    rejected = report["skipped"]
+
+    def candidate(c, box, rows, row, source):
+        mac = row["mac"].upper()
+        check(
+            core.goodmac(mac) and core.macs(row) == {mac},
+            "Mehrere MACs oder ungültige MAC.",
+        )
+        check(sum(mac in core.macs(x) for x in rows) == 1, "MAC mehrfach zugeordnet.")
+        check(
+            row["ip"] not in accounts and row["ip"] not in core.boxes, "Box geschützt."
+        )
+        check(
+            row["ip"] and sum(x["ip"] == row["ip"] for x in rows) == 1,
+            "IP nicht eindeutig.",
+        )
+        d, ips = core.details(c, row)
+        check(set(ips) == {row["ip"]}, "Weitere oder fehlende IPv4-Adresse.")
+        check(
+            "nexuspeer_UID" in d
+            and not d["nexuspeer_UID"]
+            and not core.repeater(row, d)
+            and "fritz!" not in (str(d.get("modelname", "")) + row["name"]).lower(),
+            "Mesh- oder Infrastrukturprofil.",
+        )
+        if source:
+            check(
+                not manual or str(d.get("manu_name")) == "1",
+                "Quellname nicht manuell vergeben.",
+            )
+        else:
+            check(
+                "friendly_name_editable" in d.get("modification_flags", "").split(","),
+                "Name gesperrt.",
+            )
+        return d
+
+    def validate(a, b, x, y, new):
+        check(x["ip"] == y["ip"] and x["ip"], "IP-Abweichung oder fehlende IP.")
+        check(
+            re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?", new)
+            and not re.fullmatch(r"(?:PC-.*|[0-9A-F]{12,})", new, re.I),
+            "Platzhalter oder ungültiger Name.",
+        )
+        for rows, r in [(a, x), (b, y)]:
+            check(
+                not any(
+                    new.lower() in (p["friendly_name"].lower(), p["name"].lower())
+                    for p in rows
+                    if p != r
+                ),
+                "Namenskonflikt.",
+            )
+        candidate(sc, s, a, x, True)
+        candidate(tc, t, b, y, False)
+
+    with (
+        core.connect(s, s.pop("password")) as sc,
+        core.connect(t, t.pop("password")) as tc,
+    ):
+        a, b = core.inventory(sc, s), core.inventory(tc, t)
+        jobs = []
+        for x in a:
+            mac = x["mac"].upper()
+            if mac in protected:
+                continue
+            hits = [y for y in b if mac == y["mac"].upper()]
+            if len(hits) != 1:
+                rejected.append(dict(mac=mac, reason="Kein eindeutiges Zielprofil."))
+                continue
+            y = hits[0]
+            new = x["friendly_name"] or x["name"]
+            old = y["friendly_name"] or y["name"]
+            if new == old:
+                report["same"] += 1
+                continue
+            try:
+                validate(a, b, x, y, new)
+            except Stop as e:
+                rejected.append(dict(mac=mac, reason=str(e)))
+                continue
+            item = dict(mac=mac, old=old, new=new, ip=x["ip"], state="Geplant")
+            changes.append(item)
+            jobs.append((x, y, item))
+        if mode == "preview":
+            return
+        check(len(jobs) <= limit, "Änderungslimit überschritten. Nichts geschrieben.")
+        for x, y, item in jobs:
+            a, b = core.inventory(sc, s), core.inventory(tc, t)
+            check(x in a and y in b, "Profil zwischenzeitlich geändert. Abbruch.")
+            validate(a, b, x, y, item["new"])
+            with (core.folder / "journal.jsonl").open("a", encoding="utf8") as f:
+                f.write(
+                    json.dumps(
+                        dict(
+                            time=time.time(),
+                            source=src,
+                            target=dst,
+                            before=y,
+                            new=item["new"],
+                        )
+                    )
+                    + "\n"
+                )
+            item["state"] = "Status offen"
+            tc.rest(y["UID"], "PUT", {"friendly_name": item["new"]})
+            after = normalize(tc.rest(y["UID"]))
+            check(
+                all(
+                    after[k] == y[k]
+                    for k in ("UID", "mac", "maclist", "ip", "static_dhcp")
+                )
+                and after["friendly_name"] == item["new"],
+                "Zielwerte nicht bestätigt. Kein weiterer Versuch.",
+            )
+            item["state"] = "Bestätigt"
+
+
+def process(core, command):
+    report = dict(
+        time=datetime.now(timezone.utc).isoformat(),
+        same=0,
+        changes=[],
+        skipped=[],
+        error="",
+    )
+    with core.lock:
+        try:
+            options = json.loads(
+                (core.folder / "options.json").read_text(encoding="utf8")
+            )
+            run(core, options, command, report)
+        except Stop as e:
+            report["error"] = str(e)
+        except Exception:
+            report["error"] = "Abbruch. Zugang, Box-Verbindung und Profilformat prüfen."
+        confirmed = sum(x["state"] == "Bestätigt" for x in report["changes"])
+        print(
+            "HIVE",
+            report.get("mode", ""),
+            "geplant",
+            len(report["changes"]),
+            "bestätigt",
+            confirmed,
+            "übersprungen",
+            len(report["skipped"]),
+            report["error"],
+            flush=True,
+        )
+        tmp = core.folder / "sync.tmp"
+        tmp.write_text(json.dumps(report), encoding="utf8")
+        tmp.replace(core.folder / "sync.json")
+    return report
+
+
+def listen(core):
+    decoder = json.JSONDecoder()
+    pending = b""
+    while chunk := os.read(0, 8192):
+        pending += chunk
+        while pending.strip():
+            pending = pending.lstrip()
+            try:
+                raw = pending.decode("utf8")
+                cmd, end = decoder.raw_decode(raw)
+            except (UnicodeDecodeError, ValueError):
+                if len(pending) > 65536:
+                    pending = b""
+                break
+            pending = raw[end:].encode("utf8")
+            try:
+                process(core, cmd)
+            except Exception:
+                print("HIVE konnte den Auftrag nicht protokollieren.", flush=True)
