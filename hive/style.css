@@ -28,10 +28,17 @@ h1{font-size:25px}h2{font-size:20px}h3{font-size:16px}
 small,.subtitle,.muted,footer{display:block;color:var(--mut);font-size:14px;line-height:1.55}
 p{color:var(--mut)}
 nav,.line,.tools,.bar,.routerTop,.boxTools,.boxTitle,.actions,.modalHeading,.deviceTabs,.storage,.links{display:flex;align-items:center;gap:10px}
-nav{background:var(--bar)}
+html{--nav-height:56px;--nav-space:calc(var(--nav-height) + 1px + env(safe-area-inset-bottom,0px));scroll-padding-bottom:var(--nav-space)}
+#layout{padding:0 env(safe-area-inset-right,0px) var(--nav-space) env(safe-area-inset-left,0px)}
+nav{
+ position:fixed;inset:auto 0 0;z-index:6;background:var(--bar);
+ padding:0 env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);
+ border-top:1px solid var(--line);justify-content:center
+}
 .modalClose,.boxTool,.trash{padding:9px;color:var(--fg);flex:none}
-nav,.deviceTabs{justify-content:center;border-bottom:1px solid var(--line)}
+.deviceTabs{justify-content:center;border-bottom:1px solid var(--line)}
 nav button,.deviceTabs button{border-radius:0;height:50px;padding:0 20px;border-bottom:3px solid transparent;color:var(--mut)}
+nav button{height:var(--nav-height);border-bottom:0;border-top:3px solid transparent}
 nav .on,.deviceTabs [aria-pressed=true]{color:var(--blue);border-color:currentColor}
 main{max-width:1100px;margin:auto;padding:26px}
 footer{text-align:center;margin:26px 0;font-size:12px}
@@ -153,8 +160,9 @@ details[open]>summary{margin-bottom:12px}
 #tree h3{margin-top:16px}
 @media(max-width:950px){
  main{max-width:680px;padding:18px 14px 48px}
+ html{--nav-height:64px}
  nav{gap:0}
- nav button{flex:1;flex-direction:column;height:64px;padding:5px 0;gap:4px;font-size:12px}
+ nav button{flex:1;flex-direction:column;padding:5px 0;gap:4px;font-size:12px}
  h1{font-size:22px}h2{font-size:18px}
  .bar .primary{font-size:14px;padding:11px 13px}
  .card:not(.overview),#mapPane{padding:16px}

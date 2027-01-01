@@ -479,7 +479,13 @@ document.addEventListener('focusin',e=>{if(!e.target.closest('.boxTools'))closeM
 
 function render() {
     $('#time').textContent=(page===3 && $('#time').dataset.backups)||$('#time').dataset.status
-    $('nav').innerHTML = (assistant?pages:pages.slice(0,3)).map((t, i) => '<button data-act="page" data-id="' + i + '" class="' + (page === i ? 'on' : '') + '">' + icon(i) + ['Boxen','Netzwerk','Mesh','Sicherungen'][i] + '</button>').join('')
+    // Keep page IDs stable for shortcuts and the standalone build.
+    const order=assistant?[0,1,3,2]:[0,1,2]
+    $('nav').innerHTML=order.map(i=>
+        '<button type="button" data-act="page" data-id="'+i+'"'+
+        (page===i?' class="on" aria-current="page"':'')+'>'+
+        icon(i)+['Boxen','Netzwerk','Mesh','Sicherungen'][i]+'</button>'
+    ).join('')
     if(page===3){$('#content').innerHTML=backupView();return}
     const online = boxes.filter(b => !b.locked),
         dhcp = online.filter(b => b.dhcp === true)
@@ -717,10 +723,7 @@ async function action(a, i) {
         expanded=false;page = i;
         term = filter = '';
         if(page===3)await refreshBackups();else render();
-        $('nav .on').scrollIntoView({
-            block: 'nearest',
-            inline: 'nearest'
-        });
+        window.scrollTo(0,0)
         return
     }
     if (a === 'refresh') {

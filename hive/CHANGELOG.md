@@ -1,3 +1,8 @@
+## 0.11.1
+
+- Die Navigation bleibt unten sichtbar. In Home Assistant lautet die Reihenfolge Boxen, Netzwerk, Sicherungen und Mesh.
+- Der untere Abstand berücksichtigt den Home-Indikator. Beim Bereichswechsel beginnt die Ansicht oben.
+
 ## 0.11.0
 
 - Die zusätzliche Kopfzeile entfällt. Unter Boxen öffnet die Zeile mit Sync-Symbol, Statuspunkt und Text den Namensabgleich.
