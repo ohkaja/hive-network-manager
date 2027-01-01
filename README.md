@@ -1,6 +1,10 @@
 # HIF!E Manager
 
-Unabhängige Home-Assistant-App zur Verwaltung mehrerer FRITZ!Boxen im gleichen Heimnetz. HIF!E Manager zeigt Mesh-Verbindungen, vergleicht Geräteprofile und kann manuell vergebene Gerätenamen von einer Quellbox auf eine Zielbox übertragen. Die Beta verwendet TR-064 und interne, versionsabhängige Schnittstellen von FRITZ!OS. Kein offizielles Produkt von FRITZ! oder Home Assistant.
+HIF!E Manager verwaltet eine oder mehrere FRITZ!Boxen im selben Heimnetz über Home Assistant. Die App vergleicht Gerätenamen, zeigt Mesh-Verbindungen und verwaltet DHCP-Reservierungen. Mesh-Master, DHCP-Server und DNS-Dienst können auf unterschiedlichen Boxen laufen.
+
+**Beta · Stand 0.8.5** · [Releases](https://github.com/ohkaja/hive-network-manager/releases) · [Änderungsverlauf](hive/CHANGELOG.md) · [Technische Anleitung](hive/DOCS.md)
+
+Die App ist auf FRITZ!OS 8.55 mit V2-Anmeldung ausgelegt. Sie nutzt TR-064 sowie interne, versionsabhängige Schnittstellen von FRITZ!OS (`query.lua` und REST).
 
 ## Installation unter Home Assistant OS
 
@@ -13,18 +17,57 @@ Unabhängige Home-Assistant-App zur Verwaltung mehrerer FRITZ!Boxen im gleichen 
 
 Siehe [Anleitung](hive/DOCS.md) und [lokale Installation oder Windows-Demo](hive/README.md). Bei Installation über das Repository in Automationen die tatsächlich installierte App auswählen. Die Beispiel-ID `local_hive_network` gilt nur für die lokale Installation.
 
-## Namensabgleich ab 0.7.0
+## Bedienung
+
+Nach dem Start öffnet **HIF!E** in der Home-Assistant-Seitenleiste die App. Beim ersten Anzeigen können zwischengespeicherte Daten erscheinen. Vor Änderungen die Ansicht aktualisieren und die Vorschau prüfen.
+
+| Bereich | Funktionen |
+| --- | --- |
+| FRITZ!Box-Verwaltung | Boxen hinzufügen, Zugänge bearbeiten oder sperren. Der Punkt zeigt die Erreichbarkeit an. Die Boxkarte nennt Mesh-Rolle, DHCP (orange), DNS (lila), IP, MAC, Modell und Firmware. |
+| Netzwerkverwaltung | Geräte suchen und nach Aktivität, Namensabweichungen, IP- oder MAC-Konflikten und DHCP-Reservierungen filtern. Eine Zeile öffnet **Benamung** und **DHCP**. |
+| Netzwerkübersicht | Die von der FRITZ!Box gemeldete Mesh-Topologie und die Verbindungen der Geräte ansehen. |
+
+Die App ermittelt die Mesh-Rolle anhand der eigenen MAC in der TR-064-Mesh-Liste. DHCP-Status und Adressbereich stammen aus `LANHostConfigManagement/GetInfo`. Eine A-Antwort für `fritz.box` auf UDP-Port 53 zeigt, dass die Box auf die DNS-Anfrage antwortet. Welchen DNS-Server ein Endgerät verwendet, lässt sich daraus nicht ableiten.
+
+### Namen und Geräteprofile prüfen
+
+Unter **Benamung** einen Namen auswählen oder eingeben und die Zielboxen festlegen. **Prüfen** zeigt je Box die Profil-ID, bekannte IP- und MAC-Adressen sowie, falls verfügbar, die DNS-Auflösung in beide Richtungen (A und PTR).
+
+- Die Haupt-MAC dient dem Vergleich. Bei Repeatern können die Boxen unterschiedliche Funkschnittstellen desselben Geräts melden. Die App fasst eindeutige Zuordnungen in der Ansicht zusammen. Dabei bleiben die Profile auf den Boxen erhalten.
+- Die türkise Markierung **VPN** kennzeichnet von FRITZ!OS gemeldete VPN-Profile. Über die Suche nach `VPN` lassen sie sich prüfen. Bearbeitung und Löschung erfolgen in FRITZ!OS.
+
+### DHCP und Löschen
+
+Die orange **DHCP**-Markierung öffnet die Reservierung direkt. **+ Reservierung** bietet bekannte Geräte mit eindeutiger IPv4-Adresse an. Im Reiter **DHCP** lässt sich die Adresse ändern oder die Reservierung aufheben. Das Geräteprofil bleibt dabei erhalten. Die angezeigte aktuelle IP kann von der reservierten Adresse abweichen. Nach dem nächsten DHCP-Bezug die Adresse am Gerät kontrollieren.
+
+> **Löschen wirkt auf alle verwalteten Boxen**, auch bei aktivem Listenfilter. Alle Boxen müssen entsperrt sein. Die gemeinsame Vorschau umfasst auch vorhandene DHCP-Reservierungen. Vorher jede betroffene Box sichern.
+
+Die App prüft die Zuordnung erneut und verarbeitet die Boxen nacheinander. Bei einem Fehler stoppt sie und versucht, eine aufgehobene Reservierung am noch eindeutig erkennbaren ursprünglichen Profil wiederherzustellen. Bereits gelöschte Profile bleiben gelöscht. HTTP 200 bestätigt die Annahme der Löschung. Aktive Geräte können erneut erscheinen und Repeater ihre Mesh-Kopplung verlieren.
+
+## Automatischer Namensabgleich
 
 [Blueprint direkt in Home Assistant importieren](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fohkaja%2Fhive-network-manager%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fhive%2Fhive_namen.yaml)
 
-In Home Assistant eine Automation erstellen und aktivieren. Quelle und Ziel jeweils über die Geräteauswahl **oder** die IPv4-Adresse angeben. Die Auswahlliste stammt aus dem HA-Geräteregister. Pro Gerät wird genau eine MAC benötigt, die der Haupt-MAC einer freigegebenen Box entspricht. Wenn die Box fehlt oder eine andere Schnittstelle gemeldet wird, das Gerätefeld leeren und die IPv4-Adresse verwenden. Die App prüft die Identität erneut vor der Übernahme.
+1. Für beide Boxen **Auch für Automationen freigeben** aktivieren oder separate Zugänge unter `accounts` eintragen. Die Quelle benötigt Leserechte, das Ziel für Änderungen zusätzlich Schreibrechte.
+2. Aus dem Blueprint eine Automation erstellen. Quelle und Ziel jeweils als HA-Gerät oder per IPv4-Adresse wählen. Die Geräteauswahl erwartet genau eine MAC, die zur Haupt-MAC der Box passt. Bei abweichender Schnittstelle das Gerätefeld leeren und die IPv4-Adresse eintragen.
+3. Die Automation aktivieren und zuerst im Modus **Vorschau** ausführen. Die App startet von sich aus keinen regelmäßigen Abgleich.
+4. Das Ergebnis über die **zwei Pfeile in der Kopfzeile** prüfen. Erst danach in der App **Automatische Änderungen erlauben** aktivieren und die Automation auf Übernahme umstellen.
 
-**Auch bei bestehenden Automationen** muss in der App „Automatische Änderungen erlauben“ eingeschaltet sein, bevor ein Auftrag im Schreibmodus ausgeführt wird. Zunächst die Vorschau testen. Nach einem Update den Blueprint für die neuen Felder erneut importieren. Bestehende IPv4-Eingaben bleiben unterstützt. Der Statusbereich zeigt den letzten empfangenen Auftrag, keine Live-Abfrage der HA-Automation. Die Seite nach dem Lauf aktualisieren. Geprüft zählt Quellprofile nach Abzug geschützter und explizit ausgeschlossener MACs. Geändert zählt bestätigte Schreibvorgänge.
+### Status und Protokoll
+
+Der Punkt zeigt den Zustand der ausgewählten HA-Automation, soweit Home Assistant ihn bereitstellt. **Grün** bedeutet aktiv, **Rot** deaktiviert und **Grau** unbekannt. **Orange** weist bei aktiver Automation auf einen Fehler im letzten zugeordneten Auftrag hin. Die Auswahl im Dialog steuert die Anzeige. Quelle und Ziel werden in der Automation festgelegt.
+
+Das Protokoll zeigt den letzten Auftrag mit Richtung, Zeit und Ergebnis. Seit 0.8.5 enthalten neue Protokolle bei übersprungenen Profilen den Grund und, soweit vorhanden, Quellname, IP und MAC. Ein fehlendes Zielprofil wird von mehreren möglichen Treffern unterschieden.
+
+- Standardmäßig werden nur manuell vergebene Quellnamen berücksichtigt (`manual_only`). VPN-Profile, geschützte und ausgeschlossene Geräte bleiben außen vor.
+- Eindeutig zusammengehörige Repeater-Schnittstellen mit gleichem Namen zählen als identisch. Der automatische Abgleich benennt Repeater nicht um.
+- Nach einem Update den Blueprint für neue Felder erneut importieren und einmal ausführen. Bei älteren Blueprints die Automation im Statusdialog manuell auswählen.
 
 ### App-Konfiguration
 
 - `allowed_boxes` enthält die erlaubten Box-Adressen, beispielsweise `192.168.10.1,192.168.10.2`. Leer erlaubt alle von der App unterstützten privaten Box-Adressen. Die Liste begrenzt die Ziele der App. Home Assistant regelt den Zugang zur Oberfläche über Ingress.
 - `allowed_directions` begrenzt Automationsaufträge, auch Vorschauen. Beispiel für eine Richtung ist `192.168.10.2>192.168.10.1`. Mehrere Paare durch Komma trennen. Leer erlaubt beide Richtungen, soweit `fixed_source` dies zulässt.
+- `fixed_source` legt für Automationen eine feste Quell-IP fest. `max_changes` begrenzt die Änderungen pro Lauf (Standard 10).
 - `read_only` sperrt Änderungen auf allen Boxen. Lokale App-Zugänge lassen sich weiter verwalten.
 - `allow_auto_apply` ist standardmäßig aus. Der Nur-Lese-Modus hat Vorrang. Bei unterschiedlichen Änderungslimits in App und Blueprint gilt das kleinere Limit.
 - Nach dem Speichern der Optionen die App neu starten.
