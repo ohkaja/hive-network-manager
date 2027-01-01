@@ -1,3 +1,9 @@
+## 0.13.1
+
+- Der Sicherungsstatus steht neben dem Boxnamen und dem Sicherungssymbol. „Aktuell“ gilt für alle konfigurierten Ziele zusammen.
+- „Sicherungen anzeigen“ bündelt Dateien und Speicherbedarf je Ziel, je Box und insgesamt.
+- Vier Schaltflächen je Box. „Zertifikat anzeigen“ steht zuletzt und zeigt den Fingerabdruck ohne Sicherungsvorgang.
+
 ## 0.13.0
 
 - DHCP-Reservierungen auch für Offline-Geräte ohne aktuelle IP, über die Gerätedetails oder per manueller MAC-Eingabe.

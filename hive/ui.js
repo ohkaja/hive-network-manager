@@ -365,46 +365,48 @@ const usage = files => {
 }
 const retention=(keep,days)=>keep+' Dateien'+(days?' · '+days+' Tage':'')
 const targets=b=>b.backup?.targets||[]
+function archiveState(list){
+    if(list.some(t=>t.error))return pill('Fehler','failed')
+    if(!list.length||list.some(t=>!t.verified))return pill('Ungeprüft')
+    if(list.every(t=>t.current))return pill('Aktuell','green')
+    return pill(list.some(t=>t.current)?'Teilweise aktuell':'Nicht aktuell','amber')
+}
 function archiveTarget(t){
-    const state=t.error?pill('Fehler','failed'):!t.verified?pill('Ungeprüft'):
-        t.current?pill('Aktuell','green'):pill('Nicht aktuell','amber')
-    return '<div class="destination">'+esc(t.label)+' '+state+
+    return '<div class="destination">'+esc(t.label)+' '+archiveState([t])+
         '<small>'+t.files.length+(t.files.length===1?' Datei · ':' Dateien · ')+usage(t.files)+(t.current?' · Geprüfte Sicherung vom '+when(t.current):'')+'</small>'+
         (t.error?'<div class="warn">'+esc(t.error)+'</div>':'')+'</div>'
 }
 function showFiles(b){
     downloads=targets(b).flatMap(target=>target.files.map(e=>({b,e,target}))).sort((x,y)=>y.e.time-x.e.time)
-    const errors=targets(b).filter(t=>t.error).map(t=>'<div class="warn">'+esc(t.label+' · '+t.error)+'</div>').join('')
+    const all=boxes.flatMap(targets)
+    const totals='<b>Diese Box · '+usage(downloads.map(d=>d.e))+'</b>'+targets(b).map(archiveTarget).join('')+
+        '<div class="destination"><b>Alle Boxen · '+usage(all.flatMap(t=>t.files))+'</b><small>'+
+        targets(b).map(t=>esc(t.label)+' · '+usage(all.filter(x=>x.key===t.key).flatMap(x=>x.files))).join(' / ')+'</small></div>'
     const lines=downloads.map(({e,target},n)=>{
         const date=new Date(e.time*1000), desc=target.label+' · '+e.file
         return '<tr><td title="'+esc(e.file)+'">'+date.toLocaleDateString('de-DE')+'<small>'+date.toLocaleTimeString('de-DE')+'</small></td>'+
             '<td>'+esc(target.label)+'<small>'+usage([e])+'</small></td><td>'+esc(e.firmware||'—')+'</td>'+
             '<td>'+tool('backup_download','Herunterladen · '+desc,n)+tool('backup_delete','Löschen · '+desc,n)+'</td></tr>'
     }).join('')
-    modal('Sicherungen · '+(b.name||b.host),errors+(lines?
+    modal('Sicherungen · '+(b.name||b.host),totals+(lines?
         '<div class="fileScroll"><table class="backupTable"><thead><tr><th>Datum</th><th>Ziel</th><th>FRITZ!OS</th><th>Aktionen</th></tr></thead><tbody>'+lines+'</tbody></table></div>':
         '<p>Keine Sicherungen verfügbar.</p>'))
 }
 function backupView(){
     downloads=[]
     const c=backupConfig
-    const files=boxes.flatMap(b=>targets(b)).flatMap(t=>t.files)
-    const summary=(key,title,path,limit)=>{
-        const local=boxes.flatMap(b=>targets(b)).filter(t=>t.key===key)
-        return '<div class="card storage">'+disc(key==='smb'?'nas':'harddisk')+'<div><h3>'+esc(title)+' · '+usage(local.flatMap(t=>t.files))+'</h3><small>'+esc(path)+' · '+limit+' je Box</small></div></div>'
-    }
     return '<div class="bar"><h1>Sicherungen</h1>'+btn('backup_all','Alle sichern','','primary')+'</div>'+
-        '<p>'+usage(files)+' in der Dateiliste · '+boxes.filter(b=>b.backup?.auto).length+' von '+boxes.length+' Boxen für Automatik ausgewählt</p>'+
-        summary('primary',c.primary,c.path,retention(c.keep,c.days))+
-        (c.smb?summary('smb','SMB','/share/'+c.smb+'/HIFE/Backups',retention(c.smb_keep,c.smb_days)):'')+
-        '<p>Für die erste Sicherung jeder Box das Zertifikat einzeln bestätigen.</p>'+
+        '<p>'+boxes.filter(b=>b.backup?.auto).length+' von '+boxes.length+' Boxen für Automatik ausgewählt</p>'+
+        (boxes.some(b=>!b.backup?.pinned)?'<p>Für die erste Sicherung jeder Box das Zertifikat einzeln bestätigen.</p>':'')+
         '<div class="grid routers">'+boxes.map((b,i)=>{
             const x=b.backup||{}
-            return '<article class="card archiveCard"><h2>'+esc(b.name)+' '+backupBadge(b)+'</h2><small>'+esc(b.host)+' · '+usage(targets(b).flatMap(t=>t.files))+' · Automatik '+(x.auto?(b.locked||!c.ready?'pausiert':'aktiv'):'aus')+'</small>'+
-                (x.error?'<div class="warn">'+esc(x.error)+'</div>':'')+
-                '<div class="line">'+btn('backup_now','Jetzt sichern',i,'primary')+btn('backup_toggle',x.auto?'Sicherung deaktivieren':'Sicherung aktivieren',i)+'</div>'+
-                (x.pinned?btn('backup_cert','Zertifikat prüfen',i):'')+
-                targets(b).map(archiveTarget).join('')+btn('backup_files','Sicherungen anzeigen',i)+'</article>'
+            const errors=[...new Set([x.error,...targets(b).filter(t=>t.error).map(t=>t.label+' · '+t.error)].filter(Boolean))]
+            return '<article class="card archiveCard"><h2><span>'+esc(b.name||b.host)+'</span><span class="archiveBadges">'+backupBadge(b)+archiveState(targets(b))+'</span></h2>'+
+                '<small>'+esc(b.host)+' · Automatik '+(x.auto?(b.locked||!c.ready?'pausiert':'aktiv'):'aus')+'</small>'+
+                errors.map(e=>'<div class="warn">'+esc(e)+'</div>').join('')+
+                '<div class="archiveActions">'+btn('backup_now','Jetzt sichern',i,'primary')+
+                btn('backup_toggle',x.auto?'Sicherung deaktivieren':'Sicherung aktivieren',i)+
+                btn('backup_files','Sicherungen anzeigen',i)+btn('backup_cert','Zertifikat anzeigen',i)+'</div></article>'
         }).join('')+'</div>'+backupOptions()
 }
 async function refreshBackups(){
@@ -458,12 +460,19 @@ async function backupAction(a,i){
     }
     const b=boxes[i]
     if(a==='backup_files')return showFiles(b)
+    if(a==='backup_cert'){
+        const {pin,match}=await api('backup_probe',ref(b))
+        const state=match===null?'Noch kein Zertifikat bestätigt.':match?'Das Zertifikat stimmt mit dem gespeicherten Fingerabdruck überein.':'Das Zertifikat hat sich geändert. Fingerabdruck vor dem Bestätigen prüfen.'
+        return modal('TR-064-Zertifikat · '+(b.name||b.host),'<p>'+esc(b.host)+':49443 · SHA-256</p>'+
+            '<code class="finger">'+esc(pin.match(/../g).join(':'))+'</code><p>'+state+'</p>'+
+            (match===false?btn('backup_renew','Neues Zertifikat prüfen und sichern',i):''))
+    }
     if(a==='backup_preview')return startBackup(b,false,false,retryPreview)
     if(a==='backup_toggle'&&b.backup?.auto){
         b.backup=await api(a,{...ref(b),enabled:false});render()
         return outcome(true,'Automatische Sicherung deaktiviert.')
     }
-    return startBackup(b,a==='backup_toggle',a==='backup_cert')
+    return startBackup(b,a==='backup_toggle',a==='backup_renew')
 }
 
 function boxCard(b,i){

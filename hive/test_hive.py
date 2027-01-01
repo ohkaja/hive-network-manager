@@ -112,6 +112,23 @@ class Cases(unittest.TestCase):
             main.dispatch(dict(action="apply", token=p["token"]))
         self.assertEqual(len(simulation.db[self.a["host"]]), 10)
 
+    def test_certificate_display_without_backup(self):
+        box = dict(self.a)
+        host = box["host"]
+        with patch.object(main, "ha", True), patch.object(main, "policy", return_value={}), \
+             patch.object(main, "boxes", {host:box}), patch.object(main, "archive") as store, \
+             patch.object(main.backups, "certificate", return_value="AB"*32), \
+             patch.object(main, "make_backup") as write:
+            store.return_value.config.return_value = {"ready":False}
+            for previous, expected in [(None,None), ("AB"*32,True), ("CD"*32,False)]:
+                box["backup_pin"] = previous
+                result = main.backup_action(dict(action="backup_probe",host=host,mac=box["mac"]))
+                self.assertIs(result["match"], expected)
+                self.assertEqual(box["backup_pin"], previous)
+            with self.assertRaises(Stop):
+                main.backup_action(dict(action="backup_now",host=host,mac=box["mac"]))
+            write.assert_not_called()
+
     def test_vpn_marker(self):
         profile = simulation.db[self.a["host"]]["landevice106"]
         profile.update(mac="", maclist="", flags="vpn")

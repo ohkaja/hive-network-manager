@@ -768,12 +768,13 @@ def backup_action(q):
         save()
     else:
         check(h in keys and allowed(h, policy()), "Box gesperrt oder nicht freigegeben.")
-        check(store.config()["ready"], "Sicherungskennwort in der App-Konfiguration setzen (mindestens 8 Zeichen).")
         if action == "backup_probe":
             try:
-                return dict(pin=backups.certificate(h))
+                pin = backups.certificate(h)
+                return dict(pin=pin, match=pin == b["backup_pin"] if b.get("backup_pin") else None)
             except OSError:
                 raise Stop("TR-064 über HTTPS auf Port 49443 nicht erreichbar.") from None
+        check(store.config()["ready"], "Sicherungskennwort in der App-Konfiguration setzen (mindestens 8 Zeichen).")
         check(action in ("backup_toggle", "backup_now"), "Unbekannte Aktion.")
         if q.get("pin"):
             check(q["pin"] == backups.certificate(h), "Zertifikat hat sich geändert.")

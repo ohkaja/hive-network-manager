@@ -230,7 +230,13 @@ html{overscroll-behavior-y:contain}
 .destination{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
 .destination .pill{margin-left:6px}
 .destination small{font-weight:400}
-.archiveCard [data-act=backup_files]{margin-top:12px}
+.archiveCard h2,.archiveBadges{display:flex;align-items:center;gap:7px}
+.archiveCard h2{flex-wrap:wrap;margin:0 0 5px}
+.archiveActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:16px}
+.archiveActions button{padding:9px 5px;min-height:44px;font-size:14px}
+.archiveActions button:not(.primary){border:1px solid var(--line)}
+.destination:last-of-type,.destination+.fileScroll{margin-top:14px}
+@media(max-width:365px){.archiveActions{grid-template-columns:1fr}}
 .fileScroll{max-height:55dvh;overflow:auto}
 .backupTable th{position:sticky;top:0;background:var(--card);z-index:1}
 .backupTable :is(th,td):last-child{text-align:right;white-space:nowrap}
