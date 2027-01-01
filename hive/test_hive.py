@@ -397,3 +397,17 @@ class MacTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DockerContextTests(unittest.TestCase):
+    def test_copy_sources_in_allowlist(self):
+        from pathlib import Path
+        root = Path(__file__).parent
+        rules = (root / ".dockerignore").read_text().splitlines()
+        self.assertEqual(rules[0], "*")
+        for line in (root / "Dockerfile").read_text().splitlines():
+            if line.startswith("COPY "):
+                for filename in line.split()[1:-1]:
+                    with self.subTest(filename=filename):
+                        self.assertTrue((root / filename).is_file())
+                        self.assertIn("!" + filename, rules)

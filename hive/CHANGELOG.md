@@ -1,3 +1,7 @@
+## 0.7.2
+
+- Build-Fehler aus 0.7.1 behoben. Die Datei icon.png ist jetzt im Docker-Build-Kontext enthalten. Ein Test prüft die Freigabeliste für alle COPY-Quellen.
+
 ## 0.7.1
 
 - Neues Rettungsring-Icon für Home Assistant und die Kopfzeile.
