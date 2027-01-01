@@ -168,7 +168,10 @@ function logDetails(d){
     if(d.error)html+='<div class="error">'+esc(d.error)+'</div>'
     html+='<p>'+esc(d.same)+' identisch · '+esc(d.source||'—')+' → '+esc(d.target||'—')+'</p>'
     for(const x of d.changes)html+='<div class="tile">'+esc(x.old)+' → <b>'+esc(x.new)+'</b><small>'+esc(x.ip)+' · '+esc(x.mac)+' · '+esc(x.state)+'</small></div>'
-    if(d.skipped.length)html+='<details><summary>Übersprungene Profile</summary>'+d.skipped.map(x=>'<div class="tile">'+esc(x.mac)+'<small>'+esc(x.reason)+'</small></div>').join('')+'</details>'
+    if(d.skipped.length)html+='<details><summary>Übersprungene Profile</summary>'+d.skipped.map(x=>
+        '<div class="tile"><b>'+esc(x.name||'Name nicht erfasst')+'</b>'+
+        '<small>'+esc(x.ip||'Ohne IP')+' · '+esc(x.mac||'Ohne MAC')+'</small>'+
+        '<small>'+esc(x.reason)+'</small></div>').join('')+'</details>'
     return html
 }
 function syncPanel(){

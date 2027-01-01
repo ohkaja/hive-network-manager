@@ -1,3 +1,9 @@
+## 0.8.5
+
+- Neue Abgleichprotokolle zeigen für übersprungene Profile den Quellnamen, die IP, die MAC-Adresse und den Grund.
+- Erkannte VPN-Profile sind vom Abgleich ausgenommen.
+- Eindeutig zusammengehörige Repeater-Schnittstellen mit gleichem Namen zählen als identisch. Der Abgleich schreibt weiterhin keine Repeater-Namen.
+
 ## 0.8.4
 
 - VPN-Profile tragen in der Netzwerkverwaltung eine türkise VPN-Markierung und sind über die Suche nach „VPN“ auffindbar. Die FRITZ!Box-Kennung entscheidet über die Zuordnung.

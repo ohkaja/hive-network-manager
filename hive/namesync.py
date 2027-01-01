@@ -5,6 +5,7 @@ import os
 import re
 import time
 from datetime import datetime, timezone
+from topology import mac_findings
 from router import Stop, check, normalize
 
 
@@ -167,27 +168,43 @@ def run(core, options, command, report):
         core.connect(t, t.pop("password")) as tc,
     ):
         a, b = core.inventory(sc, s), core.inventory(tc, t)
+        # Compare reciprocal, uncontested repeater identities only for reporting.
+        left, right = dict(name=s["host"], rows=a), dict(name=t["host"], rows=b)
+        mac_findings([left, right])
+        merged = left["repeater_groups"]
         report["checked"] = 0
         jobs = []
         for x in a:
             mac = x["mac"].upper()
-            if mac in protected:
+            if mac in protected or x.get("vpn"):
+                continue
+            hits = [y for y in b if mac and mac == y["mac"].upper()]
+            group = merged.get(x["UID"])
+            if group:
+                hits = [y for y in b if right["repeater_groups"].get(y["UID"]) == group]
+            if any(y.get("vpn") for y in hits):
                 continue
             report["checked"] += 1
-            hits = [y for y in b if mac == y["mac"].upper()]
+            new = x["friendly_name"] or x["name"]
+            profile = dict(mac=mac, name=new, ip=x["ip"])
             if len(hits) != 1:
-                rejected.append(dict(mac=mac, reason="Kein eindeutiges Zielprofil."))
+                reason = ("Haupt-MAC fehlt." if not mac else
+                          "Mehrere Zielprofile mit dieser MAC." if hits else
+                          "Kein Zielprofil mit dieser Haupt-MAC.")
+                rejected.append(dict(profile, reason=reason))
                 continue
             y = hits[0]
-            new = x["friendly_name"] or x["name"]
             old = y["friendly_name"] or y["name"]
             if new == old:
                 report["same"] += 1
                 continue
+            if group:
+                rejected.append(dict(profile, reason="Zusammengehörige Repeater-Schnittstellen. Kein automatisches Umbenennen."))
+                continue
             try:
                 validate(a, b, x, y, new)
             except Stop as e:
-                rejected.append(dict(mac=mac, reason=str(e)))
+                rejected.append(dict(profile, reason=str(e)))
                 continue
             item = dict(mac=mac, old=old, new=new, ip=x["ip"], state="Geplant")
             changes.append(item)

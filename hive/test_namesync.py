@@ -45,6 +45,39 @@ class SyncTests(unittest.TestCase):
             main.boxes[self.dst]["paused"] = True
             self.assertTrue(self.job(mode="preview")["error"])
 
+    def test_skipped_profile_data(self):
+        x = simulation.db[self.src]["landevice103"]
+        x["manu_name"] = "0"
+        result = self.job(mode="preview")
+        entry = next(r for r in result["skipped"] if r["mac"] == x["mac"])
+        self.assertEqual((entry["name"],entry["ip"]),("Gartenlicht",x["ip"]))
+        self.assertIn("manuell",entry["reason"])
+        del simulation.db[self.dst]["landevice203"]
+        self.assertTrue(any(r["name"]=="Gartenlicht" and "Kein Zielprofil" in r["reason"]
+                            for r in self.job(mode="preview")["skipped"]))
+
+    def test_skip_vpn(self):
+        checked = self.job(mode="preview")["checked"]
+        for host, uid in [(self.src,"landevice103"),(self.dst,"landevice203")]:
+            with patch.dict(simulation.db[host][uid], flags="vpn"):
+                result = self.job()
+                self.assertEqual(result["checked"], checked-1)
+                self.assertFalse(result["changes"])
+        self.assertEqual(simulation.db[self.dst]["landevice203"]["name"],"Licht-Garten")
+
+    def test_matched_repeater_never_written(self):
+        x = simulation.db[self.src]["landevice103"]
+        y = simulation.db[self.dst]["landevice203"]
+        aliases = "02:00:00:10:01:AA,02:00:00:10:01:BB"
+        for row, mac in zip((x,y),aliases.split(",")):
+            row.update(mac=mac, maclist=aliases, friendly_name="RPT-3", name="RPT-3")
+        matched = self.job()
+        self.assertFalse(matched["changes"])
+        y["maclist"] = ""
+        separate = self.job()
+        self.assertEqual(separate["same"]+1,matched["same"])
+        self.assertTrue(any(r["mac"]==x["mac"] for r in separate["skipped"]))
+
     def test_fixed_source(self):
         path = main.folder / "options.json"
         options = json.loads(path.read_text())
