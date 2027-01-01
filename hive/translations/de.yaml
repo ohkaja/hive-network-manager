@@ -29,3 +29,16 @@ configuration:
   allow_auto_apply:
     name: Automatische Änderungen erlauben
     description: Nur nach erfolgreicher Vorschau aktivieren. Auch bestehende Automationen benötigen diese Freigabe. Der Nur-Lese-Modus hat Vorrang.
+  backup_password:
+    name: Sicherungskennwort
+    description: Mindestens 12 Zeichen. Für die Wiederherstellung separat aufbewahren. Alte Dateien behalten ihr ursprüngliches Kennwort.
+  backup_storage:
+    name: Speicherort
+    description: private für /data/backups oder share für /share/HIFE/Backups. Alte Dateien bleiben beim Wechsel am bisherigen Ort.
+  backup_hours:
+    name: Sicherungsintervall in Stunden
+  backup_keep:
+    name: Sicherungen je Box und Speicherort
+    description: Nach erfolgreicher Sicherung werden ältere Dateien oberhalb dieses Limits gelöscht.
+  backup_max_age:
+    name: Maximales Alter für eine aktuelle Sicherung in Stunden
