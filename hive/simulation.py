@@ -101,6 +101,13 @@ def connect(b, p):
         def rows(self):
             return [normalize(x) for x in data.values()]
 
+        def create_reservation(self, body):
+            uid = "landevice" + str(max(int(k[9:]) for k in data) + 1)
+            label = "PC-" + body["mac"].replace(":", "-")
+            data[uid] = dict(UID=uid, name=label, friendly_name=label, active="0", maclist="",
+                             modification_flags="friendly_name_editable,device_deleteable", deleteable="1",
+                             iplist=[dict(entry=[dict(addrtype="IPv4", ip=body["ip"])])], **body)
+
         def rest(self, uid, method="GET", body=None):
             if method == "GET":
                 return deepcopy(data[uid])
@@ -111,7 +118,7 @@ def connect(b, p):
                 if "friendly_name" in body:
                     data[uid].update(name=body["friendly_name"], manu_name="1")
                 if "ip" in body:
-                    data[uid]["iplist"][0]["entry"][0]["ip"] = body["ip"]
+                    data[uid]["iplist"] = [dict(entry=[dict(addrtype="IPv4", ip=body["ip"])])]
 
     yield Mock()
 

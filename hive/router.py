@@ -84,6 +84,16 @@ class Router:
         ).json()
         return [normalize(r) for r in data["devices"]]
 
+    def create_reservation(self, body):
+        # Only the collection can create a profile. Never retry a write on timeout.
+        result = self.client.request(
+            "POST", "/api/v0/generic/landevice/landevice",
+            headers={"Authorization": "AVM-SID " + self.sid}, json=body,
+        )
+        check(result.status_code in (200, 201, 204),
+              f"Neuanlage nicht bestätigt (HTTP {result.status_code}). "
+              "Profil auf der DHCP-Box prüfen. Falls nötig das Gerät einmal verbinden.")
+
     def rest(self, uid, method="GET", body=None):
         check(re.fullmatch("landevice[0-9]+", uid), "Ungültige Geräte-ID.")
         path = "/api/v0/generic/landevice/landevice/" + uid

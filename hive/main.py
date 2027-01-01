@@ -275,9 +275,89 @@ def repeater(row, d):
     )
 
 
+def reservation_ip(b, roles, rows, row, value):
+    try:
+        addr = ip(value)
+    except ValueError:
+        raise Stop("Gültige IPv4-Adresse eingeben.") from None
+    check(roles["mask"], "Subnetzmaske fehlt.")
+    net = ipaddress.ip_network(b["host"] + "/" + roles["mask"], strict=False)
+    check(
+        addr in net
+        and addr not in (net.network_address, net.broadcast_address)
+        and str(addr) not in boxes,
+        "Ungültige Zieladresse.",
+    )
+    check(
+        not any(x["ip"] == str(addr) and x != row for x in rows),
+        "Ziel-IP schon zugeordnet.",
+    )
+    if str(addr) != row["ip"]:
+        check(
+            str(addr) not in roles.get("reserved", []),
+            "Adresse laut TR-064 reserviert.",
+        )
+        check(
+            lookup(b["host"], str(addr), True) == [],
+            "PTR vorhanden oder DNS-Abfrage fehlgeschlagen.",
+        )
+    return addr
+
+
+def check_peer_profiles(b, mac, addr):
+    # A missing server record may still have a conflicting peer on the Mesh Master.
+    for h, peer in boxes.items():
+        if h == b["host"] or not allowed(h, policy()) or h not in keys:
+            continue
+        with connect(peer, keys[h]) as other:
+            peers = inventory(other, peer)
+            hits = [x for x in peers if mac in macs(x)]
+            check(len(hits) <= 1, f"{h} · MAC in mehreren Profilen.")
+            check(not any(x["ip"] == addr and x not in hits for x in peers),
+                  f"{h} · Ziel-IP schon zugeordnet.")
+            if hits:
+                x = hits[0]
+                check(x["mac"].upper() == mac and macs(x) == {mac} and not x.get("vpn")
+                      and not re.search(r"fritz!|(?:^|[- ])rpt[-_ ]?[0-9]+|repeater",
+                                        x["name"] + " " + x["friendly_name"], re.I),
+                      f"{h} · Mehrdeutiges oder geschütztes Profil.")
+                d, ips = details(other, x)
+                check(not d.get("nexuspeer_UID") and not re.search("fritz!|repeater", str(d.get("modelname")), re.I),
+                      f"{h} · Infrastrukturprofil geschützt.")
+                check(not (set(ips + [x["ip"]]) - {"", addr}),
+                      f"{h} · Abweichende IPv4-Zuordnung für diese MAC. Zuerst prüfen.")
+
+
+def confirm_reservation(c, b, plan):
+    mac = plan["before"]["mac"].upper()
+    addr = plan["body"]["ip"]
+    rows = inventory(c, b)
+    hits = [x for x in rows if mac in macs(x) or x["ip"] == addr]
+    message = "Reservierung nicht eindeutig bestätigt. Profil auf der DHCP-Box prüfen."
+    check(len(hits) == 1, message)
+    x = hits[0]
+    check(x["mac"].upper() == mac and macs(x) == {mac} and x["ip"] == addr
+          and x["static_dhcp"] == "1" and not x.get("vpn")
+          and (plan["method"] == "POST" or x["UID"] == plan["before"]["UID"]), message)
+    _, ips = details(c, x)
+    check(ips == [addr], message)
+
+
 def inspect_target(c, b, req, target, rows=None):
     if rows is None:
         rows = inventory(c, b)
+    if req["op"] == "reserve" and target["uid"] == "":
+        mac = req["mac"]
+        check(goodmac(mac) and mac == mac.upper(), "Ungültige Geräte-MAC.")
+        check(not any(mac == v["mac"].upper() for v in boxes.values()), "Verwaltete Box geschützt.")
+        check(not any(mac in macs(x) for x in rows), "MAC bereits bekannt. Liste aktualisieren.")
+        roles = detect(b, keys[b["host"]])
+        check(roles["dhcp"] is True, "DHCP-Server nicht bestätigt.")
+        before = dict(mac=mac, ip="", UID="", active="0")
+        addr = str(reservation_ip(b, roles, rows, before, req["value"]))
+        check_peer_profiles(b, mac, addr)
+        return dict(box=b["host"], before=before, ipv4=[], method="POST",
+                    body=dict(mac=mac, ip=addr, static_dhcp="1"), repeater=False, reservation=None)
     matches = [r for r in rows if r["UID"] == target["uid"]]
     check(
         len(matches) == 1 and matches[0] == target["row"],
@@ -345,35 +425,18 @@ def inspect_target(c, b, req, target, rows=None):
         roles = detect(b, keys[b["host"]])
         check(roles["dhcp"] is True, "DHCP-Server nicht bestätigt.")
         check(
-            row["static_dhcp"] in ("0", "1") and set(ips) == {row["ip"]},
+            not row.get("vpn") and row["static_dhcp"] in ("0", "1")
+            and ((row["ip"] and set(ips) == {row["ip"]}) or
+                 (op == "reserve" and not row["ip"] and not ips and row["static_dhcp"] == "0")),
             "Keine eindeutige IPv4-Zuordnung.",
         )
         if op == "release":
             check(row["static_dhcp"] == "1", "Keine Reservierung.")
             body = {"static_dhcp": "0"}
         else:
-            addr = ip(req["value"])
-            check(roles["mask"], "Subnetzmaske fehlt.")
-            net = ipaddress.ip_network(b["host"] + "/" + roles["mask"], strict=False)
-            check(
-                addr in net
-                and addr not in (net.network_address, net.broadcast_address)
-                and str(addr) not in boxes,
-                "Ungültige Zieladresse.",
-            )
-            check(
-                not any(x["ip"] == str(addr) and x != row for x in rows),
-                "Ziel-IP schon zugeordnet.",
-            )
-            if str(addr) != row["ip"]:
-                check(
-                    str(addr) not in roles.get("reserved", []),
-                    "Adresse laut TR-064 reserviert.",
-                )
-                check(
-                    lookup(b["host"], str(addr), True) == [],
-                    "PTR vorhanden oder DNS-Abfrage fehlgeschlagen.",
-                )
+            addr = reservation_ip(b, roles, rows, row, req["value"])
+            if not row["ip"]:
+                check_peer_profiles(b, mac, str(addr))
             body = {"ip": str(addr), "static_dhcp": "1"}
     elif deleting:
         release_first = row["static_dhcp"] == "1" and req.get("with_dhcp") is True
@@ -588,9 +651,15 @@ def change(req, expect=None):
                 if not demo:
                     with (folder / "journal.jsonl").open("a", encoding="utf8") as f:
                         f.write(json.dumps(dict(time=time.time(), plan=p)) + "\n")
-                c.rest(t["uid"], p["method"], p["body"] or None)
+                if p["method"] == "POST":
+                    c.create_reservation(p["body"])
+                else:
+                    c.rest(t["uid"], p["method"], p["body"] or None)
                 msg = "HTTP 200 · Löschung angenommen"
-                if p["method"] == "PUT":
+                if req["op"] == "reserve" and not p["before"]["ip"]:
+                    confirm_reservation(c, b, p)
+                    msg = "MAC, IPv4 und Reservierung bestätigt"
+                elif p["method"] == "PUT":
                     after = c.rest(t["uid"])
                     check(
                         after["mac"] == p["before"]["mac"]

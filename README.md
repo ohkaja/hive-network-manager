@@ -2,7 +2,7 @@
 
 HIF!E Manager verwaltet eine oder mehrere FRITZ!Boxen im selben Heimnetz über Home Assistant. Die App vergleicht Gerätenamen, zeigt Mesh-Verbindungen und verwaltet DHCP-Reservierungen. Mesh-Master, DHCP-Server und DNS-Dienst können auf unterschiedlichen Boxen laufen.
 
-**Beta · Stand 0.12.0** · [Releases](https://github.com/ohkaja/hive-network-manager/releases) · [Änderungsverlauf](hive/CHANGELOG.md) · [Technische Anleitung](hive/DOCS.md)
+**Beta · Stand 0.13.0** · [Releases](https://github.com/ohkaja/hive-network-manager/releases) · [Änderungsverlauf](hive/CHANGELOG.md) · [Technische Anleitung](hive/DOCS.md)
 
 Die App ist auf FRITZ!OS 8.55 mit V2-Anmeldung ausgelegt. Sie nutzt TR-064 sowie interne, versionsabhängige Schnittstellen von FRITZ!OS (`query.lua` und REST).
 
@@ -49,7 +49,11 @@ Unter **Benamung** einen Namen auswählen oder eingeben und die Zielboxen festle
 
 ### DHCP und Löschen
 
-Die orange **DHCP**-Markierung öffnet die Reservierung direkt. **+ Reservierung** bietet bekannte Geräte mit eindeutiger IPv4-Adresse an. Im Reiter **DHCP** lässt sich die Adresse ändern oder die Reservierung aufheben. Das Geräteprofil bleibt dabei erhalten. Die angezeigte aktuelle IP kann von der reservierten Adresse abweichen. Nach dem nächsten DHCP-Bezug die Adresse am Gerät kontrollieren.
+Die orange **DHCP**-Markierung öffnet die Reservierung direkt. **+ Reservierung** bietet die Geräteauswahl und die manuelle MAC-Eingabe. Im Reiter **DHCP** lässt sich die Adresse ändern oder die Reservierung aufheben. Das Geräteprofil bleibt dabei erhalten. Die angezeigte aktuelle IP kann von der reservierten Adresse abweichen. Nach dem nächsten DHCP-Bezug die Adresse am Gerät kontrollieren.
+
+**Offline-Geräte ab 0.13.0.** Unter **Netzwerk → Gerät → DHCP → Reservierung erstellen** übernimmt die App die MAC auch aus einem anderen Boxprofil. Alternativ unter **+ Reservierung** die MAC und die gewünschte IPv4 eingeben. Bei mehreren DHCP-Servern zuerst das Ziel wählen. Ein vorhandenes eindeutiges Profil ohne IP kann aktualisiert werden. Fehlt es auf der DHCP-Box ganz, zeigt die Vorschau eine **experimentelle Neuanlage** über die interne FRITZ!OS-Schnittstelle. Dabei werden nur MAC, IPv4 und Reservierungsflag gesendet. Der Name wird nicht mitkopiert.
+
+Die App prüft die Hauptadressen, bekannte MAC-Zuordnungen, gemeldete Reservierungen und Rückwärts-DNS. Bei fehlender IP berücksichtigt sie auch weitere entsperrte, freigegebene Boxen. Statisch konfigurierte Offline-Geräte können unsichtbar bleiben. Vor dem Bestätigen den Adressplan prüfen. Bei unbestätigter Neuanlage erst aktualisieren und die Zuordnung kontrollieren. Die App wiederholt den Schreibversuch nicht. Falls FRITZ!OS die Neuanlage ablehnt, das Gerät einmal per DHCP verbinden und den vorhandenen Eintrag verwenden. Eine Reservierung ändert die Netzwerkkonfiguration am Endgerät nicht.
 
 > **Löschen wirkt auf alle verwalteten Boxen**, auch bei aktivem Listenfilter. Alle Boxen müssen entsperrt sein. Die gemeinsame Vorschau umfasst auch vorhandene DHCP-Reservierungen. Vorher jede betroffene Box sichern.
 

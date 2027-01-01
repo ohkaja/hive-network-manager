@@ -648,6 +648,7 @@ async function preview(op, items, value = '') {
         delete: 'Profil löschen · '+(live(items[i])?'aktiv':'inaktiv')
     })[op]) + '</b><small>IPv4 im Profil · ' + esc(p.ipv4.join(', ') || '—') + '</small>').join('')
     text += '<div class="warn">Änderung an ' + items.length + ' Box(en). Unterbrechung möglich. ' + (op === 'delete' ? 'Alle zugehörigen Geräteeinstellungen gehen verloren. Gelöschte Profile lassen sich nicht automatisch zurückholen. Neuerkennung ungewiss.' : op === 'reserve' ? 'Andere statische Geräte können unsichtbar sein. Zieladresse selbst prüfen. Die neue IP wird gegebenenfalls erst beim nächsten DHCP-Bezug aktiv.' : '') + '</div>'
+    if(res.preview.some(p=>p.method==='POST'))text+='<div class="warn"><b>Neues Profil auf der DHCP-Box · experimentell</b><p>FRITZ!OS kann die Anlage ablehnen. Bei unklarer Antwort die Geräteliste prüfen. Es erfolgt kein zweiter Schreibversuch.</p></div>'
     const leases=res.preview.filter(p=>p.reservation)
     if(op==='delete'){
         text+='<p>Die Löschung gilt für alle angezeigten Boxen, unabhängig vom Tabellenfilter.</p>'
@@ -696,16 +697,56 @@ async function preview(op, items, value = '') {
         outcome(ok,(demo?'Simulation · ':'')+title,lines)
     }, op==='delete'||op==='release')
 }
+const dhcpServers=()=>boxes.map((b,j)=>j).filter(j=>!boxes[j].locked&&!boxes[j].error&&boxes[j].dhcp===true)
+const reservableDevice=x=>!x.vpn&&!managed(x)&&!protectedDevice(x)&&/^[A-F0-9]{12}$/.test(macKey(x.mac))
+function reservationForm(server,source){
+    if(!dhcpServers().includes(server))throw Error('Kein bestätigter DHCP-Server.')
+    const valid=rows.filter(x=>x.b===server&&x.static_dhcp==='0'&&reservableDevice(x))
+    const selection=source?'<b>'+esc(name(source))+'</b><small>'+esc(source.mac)+'</small>':
+        '<label>Gerät<select name="device"><option value="">MAC-Adresse eingeben</option>'+
+        valid.map(x=>'<option value="'+x.i+'">'+esc(name(x)+' · '+(x.ip||'Ohne IP')+' · '+x.mac)+'</option>').join('')+
+        '</select></label>'+field('MAC-Adresse','mac')
+    const release=source&&reserved(source)&&source.b===server
+    modal('DHCP-Reservierung auf '+boxes[server].name,selection+
+        field('Gewünschte IPv4-Adresse','value',source?.ip||'')+
+        '<small>Auch für Offline-Geräte. Die Zuweisung erfolgt beim nächsten DHCP-Bezug. Eine statische IP am Gerät bleibt unverändert.</small>'+
+        (release?'<div class="line">'+btn('release','Reservierung aufheben',source.i,'danger')+'</div>':''),'Vorschau',f=>{
+        const raw=(source?.mac||f.get('mac')).trim().toUpperCase()
+        if(!/^(?:[0-9A-F]{12}|(?:[0-9A-F]{2}[:-]){5}[0-9A-F]{2})$/.test(raw))throw Error('MAC-Adresse im Format AA:BB:CC:DD:EE:FF eingeben.')
+        const mac=macKey(raw).match(/../g).join(':')
+        const hits=rows.filter(x=>x.b===server&&[x.mac,...x.maclist.split(',')].some(m=>macKey(m)===macKey(mac)))
+        if(hits.length>1||hits.some(x=>x.mac.toUpperCase()!==mac||!reservableDevice(x)))throw Error('Mehrdeutige oder geschützte MAC-Adresse.')
+        if(hits.some(reserved)&&!release)throw Error('Reservierung vorhanden. Zum Ändern das Geräteprofil öffnen.')
+        const target=hits[0]||{b:server,UID:'',mac,ip:'',name:source?name(source):'Neues Profil',row:null}
+        return preview('reserve',[target],f.get('value').trim())
+    })
+    if(!source){
+        const mac=$('#form [name=mac]')
+        mac.placeholder='AA:BB:CC:DD:EE:FF'
+        $('#form [name=device]').onchange=e=>{
+            const x=e.target.value?rows[Number(e.target.value)]:null
+            mac.readOnly=!!x
+            mac.value=x?.mac||''
+            $('#form [name=value]').value=x?.ip||''
+        }
+    }
+}
+
 async function renderLeases(group, panel){
     const hits=group.filter(x=>reserved(x)||boxes[x.b].dhcp===true)
-    if(!hits.length)panel.innerHTML='<p>Auf keinem bestätigten DHCP-Server liegt ein passendes Geräteprofil vor.</p>'
+    const servers=dhcpServers()
+    if(!hits.length){
+        panel.innerHTML='<p>'+(servers.length?'Auf der DHCP-Box fehlt das Geräteprofil.':'Kein bestätigter DHCP-Server verbunden.')+'</p>'
+        if(servers.length&&!settings.read_only&&group.every(reservableDevice)&&new Set(group.map(x=>macKey(x.mac))).size===1)
+            panel.insertAdjacentHTML('beforeend',btn('reserve-mac','Reservierung erstellen',group[0].i,'primary'))
+    }
     for(const x of hits){
         const b=boxes[x.b], active=reserved(x)
         const article=document.createElement('article')
         article.className='check'
         article.innerHTML='<h3>DHCP-Reservierung auf '+esc(b.name)+'</h3>'+facts([['Aktuelle IP',x.ip||'—'],['MAC',x.mac],['Reservierung',active?'Ja':'Nein']])
         panel.append(article)
-        let allowed=b.dhcp===true&&!managed(x)&&!protectedDevice(x)&&!settings.read_only&&x.ip&&['0','1'].includes(x.static_dhcp)
+        let allowed=b.dhcp===true&&!managed(x)&&!protectedDevice(x)&&!settings.read_only&&!x.vpn&&(x.ip||!active)&&['0','1'].includes(x.static_dhcp)
         if(active){
             const note=document.createElement('p')
             note.textContent='IPv4-Zuordnung wird geprüft …'
@@ -836,21 +877,20 @@ async function action(a, i) {
         })
         return
     }
-    if (a === 'new' || a === 'new-on' || a === 'reserve') {
-        const servers=boxes.map((box,j)=>j).filter(j=>!boxes[j].locked&&boxes[j].dhcp===true)
-        if(a==='new'&&servers.length>1){
-            return modal('DHCP-Server auswählen','<div class="serverList">'+servers.map(j=>btn('new-on',boxes[j].name+' · '+boxes[j].host,j)).join('')+'</div>')
+    if(['new','new-on','reserve','reserve-mac'].includes(a)){
+        if(settings.read_only)throw Error('Nur-Lese-Modus aktiv.')
+        const servers=dhcpServers()
+        const source=a==='reserve-mac'||a==='reserve'?r:null
+        const fixed=a==='reserve'?r.b:a==='new-on'?i:null
+        if(fixed===null&&servers.length>1){
+            modal('DHCP-Server auswählen','<div class="serverList">'+servers.map(j=>btn('new-on',boxes[j].name+' · '+boxes[j].host,j)).join('')+'</div>')
+            for(const button of document.querySelectorAll('.serverList button'))button.onclick=e=>{
+                e.stopPropagation()
+                run(()=>reservationForm(Number(button.dataset.id),source))
+            }
+            return
         }
-        const server=a==='reserve'?r.b:a==='new-on'?i:servers[0]
-        if(!servers.includes(server))throw Error('Kein bestätigter DHCP-Server.')
-        const title='DHCP-Reservierung auf '+boxes[server].name
-        const valid = a !== 'reserve' ? rows.filter(x => x.b===server && !x.vpn && x.static_dhcp === '0' && x.ip && !protectedDevice(x)&&!managed(x)) : [r]
-        if (!valid.length) throw Error('Kein erkanntes Gerät mit IPv4 verfügbar.')
-        modal(title, '<label>Erkanntes Gerät<select name="device">' + valid.map(x => '<option value="' + x.i + '">' + esc(name(x) + ' · ' + x.ip + ' · ' + x.mac) + '</option>').join('') + '</select></label>' + field('Gewünschte IPv4-Adresse', 'value', valid[0].ip) + '<small>Die aktuelle Geräte-IP kann vom gespeicherten DHCP-Wert abweichen. Der Client muss DHCP verwenden.</small>'+(a==='reserve'&&reserved(r)?'<div class="line">'+btn('release','Reservierung aufheben',r.i,'danger')+'</div>':''), 'Vorschau', f => preview('reserve', [rows[Number(f.get('device'))]], f.get('value').trim()))
-        $('[name=device]').onchange = e => {
-            $('[name=value]').value = rows[Number(e.target.value)].ip
-        };
-        return
+        return reservationForm(fixed??servers[0],source)
     }
     if(a==='release')return preview(a,[r])
     if(a==='delete')return preview('delete',groups.find(g=>g.includes(r)))

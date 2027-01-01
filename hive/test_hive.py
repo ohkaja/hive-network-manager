@@ -18,6 +18,100 @@ class Cases(unittest.TestCase):
         simulation.db = self.prev
         main.plans.clear()
 
+    def offline_plan(self, mac="02:00:00:10:00:07", addr="192.168.10.87"):
+        return main.dispatch(dict(action="preview", op="reserve", mac=mac, value=addr,
+                                  targets=[dict(box=self.a["host"], uid="", row=None)]))
+
+    def test_create_http_contract(self):
+        import httpx, json
+        from router import Router
+        body = dict(mac="02:00:00:10:00:07", ip="192.168.10.87", static_dhcp="1")
+        calls = []
+        def respond(request):
+            self.assertEqual(request.method, "POST")
+            self.assertEqual(request.url.path, "/api/v0/generic/landevice/landevice")
+            self.assertEqual(request.headers["Authorization"], "AVM-SID demo")
+            self.assertEqual(json.loads(request.content), body)
+            calls.append(request)
+            return httpx.Response(400 if len(calls)==1 else 201)
+        with httpx.Client(base_url="http://router.test", transport=httpx.MockTransport(respond)) as http:
+            router = Router(http)
+            router.sid = "demo"
+            with self.assertRaisesRegex(Stop, "HTTP 400"):
+                router.create_reservation(body)
+            self.assertEqual(len(calls), 1)
+            router.create_reservation(body)
+            self.assertEqual(len(calls), 2)
+
+    def test_create_peer_only(self):
+        target = simulation.db[self.a["host"]]
+        del target["landevice106"]
+        peer = simulation.db[self.b["host"]]["landevice206"]
+        peer.update(ip="", iplist="")
+        original = deepcopy(peer)
+        p = self.offline_plan()
+        self.assertEqual(p["preview"][0]["method"], "POST")
+        self.assertEqual(len(target), 10)
+        self.assertTrue(main.dispatch(dict(action="apply", token=p["token"]))["ok"])
+        self.assertEqual(peer, original)
+        new = [x for x in target.values() if x["mac"] == peer["mac"]]
+        self.assertEqual([(x["ip"], x["static_dhcp"]) for x in new], [("192.168.10.87","1")])
+
+    def test_blank_offline_profile(self):
+        target = simulation.db[self.a["host"]]["landevice106"]
+        target.update(ip="", iplist=[])
+        p = self.preview(6, "reserve", [main.status()["boxes"][0]], "192.168.10.87")
+        self.assertEqual(p["preview"][0]["method"], "PUT")
+        self.assertTrue(main.dispatch(dict(action="apply", token=p["token"]))["ok"])
+        self.assertEqual(target["static_dhcp"], "1")
+
+    def test_offline_race(self):
+        target = simulation.db[self.a["host"]]
+        original = target.pop("landevice106")
+        p = self.offline_plan()
+        target["landevice106"] = original
+        with self.assertRaises(Stop):
+            main.dispatch(dict(action="apply", token=p["token"]))
+        self.assertEqual(original["static_dhcp"], "0")
+
+    def test_reservation_guards(self):
+        with self.assertRaises(Stop):
+            self.offline_plan()
+        del simulation.db[self.a["host"]]["landevice106"]
+        for addr in ["192.168.10.1","192.168.10.39","192.168.10.255","192.168.11.87","192.168.10.88"]:
+            with self.assertRaises(Stop):
+                self.offline_plan(addr=addr)
+        for mac in ["01:00:00:00:00:42","00:00:00:00:00:00","wrong",self.b["mac"]]:
+            with self.assertRaises(Stop):
+                self.offline_plan(mac)
+        with patch.object(main, "lookup", return_value=None), self.assertRaises(Stop):
+            self.offline_plan()
+        with patch.object(main, "detect", return_value=dict(dhcp=True,mask="255.255.255.0",
+                         reserved=["192.168.10.87"])), self.assertRaises(Stop):
+            self.offline_plan()
+
+    def test_post_once_require_readback(self):
+        from contextlib import contextmanager
+        from unittest.mock import Mock
+        post = Mock()
+        @contextmanager
+        def fake(b,password):
+            with simulation.connect(b,password) as c:
+                c.create_reservation = post
+                yield c
+        with patch.object(main,"connect",fake):
+            p = self.offline_plan("02:00:00:11:12:34","192.168.10.199")
+            self.assertFalse(main.dispatch(dict(action="apply", token=p["token"]))["ok"])
+        post.assert_called_once_with(dict(mac="02:00:00:11:12:34",ip="192.168.10.199",static_dhcp="1"))
+
+    def test_offline_peer_conflicts(self):
+        del simulation.db[self.a["host"]]["landevice106"]
+        p = self.offline_plan()
+        simulation.db[self.b["host"]]["landevice207"]["ip"] = "192.168.10.87"
+        with self.assertRaises(Stop):
+            main.dispatch(dict(action="apply", token=p["token"]))
+        self.assertEqual(len(simulation.db[self.a["host"]]), 10)
+
     def test_vpn_marker(self):
         profile = simulation.db[self.a["host"]]["landevice106"]
         profile.update(mac="", maclist="", flags="vpn")

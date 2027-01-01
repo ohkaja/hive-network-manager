@@ -1,3 +1,9 @@
+## 0.13.0
+
+- DHCP-Reservierungen auch für Offline-Geräte ohne aktuelle IP, über die Gerätedetails oder per manueller MAC-Eingabe.
+- Fehlt das Geräteprofil auf dem DHCP-Server, kann die App die Anlage experimentell versuchen. Die Vorschau kennzeichnet diesen Fall.
+- Erneute Konfliktprüfung vor dem Schreiben und Rücklesen von MAC, IPv4 und Reservierungsstatus bei neuen oder bisher adresslosen Profilen.
+
 ## 0.12.0
 
 - Die Boxübersicht zeigt Namensabweichungen, MAC- und IP-Konflikte als gemeinsamen Status über dem Namensabgleich.
