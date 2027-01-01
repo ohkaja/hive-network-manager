@@ -193,6 +193,7 @@ def process(core, command):
         error="",
     )
     with core.lock:
+        core.snapshot = None
         try:
             options = json.loads(
                 (core.folder / "options.json").read_text(encoding="utf8")
@@ -204,7 +205,7 @@ def process(core, command):
             report["error"] = "Abbruch. Zugang, Box-Verbindung und Profilformat prüfen."
         confirmed = sum(x["state"] == "Bestätigt" for x in report["changes"])
         print(
-            "HIVE",
+            "HIF!E Manager",
             report.get("mode", ""),
             "geplant",
             len(report["changes"]),
@@ -239,4 +240,4 @@ def listen(core):
             try:
                 process(core, cmd)
             except Exception:
-                print("HIVE konnte den Auftrag nicht protokollieren.", flush=True)
+                print("HIF!E Manager konnte den Auftrag nicht protokollieren.", flush=True)

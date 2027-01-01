@@ -28,9 +28,10 @@ function confirmBackup(){
 }
 const protectedDevice=r=>/fritz!|(?:^|[- ])rpt[-_ ]?[0-9]+|repeater/i.test(r.name+' '+r.friendly_name)||boxes.some(b=>b.mac===r.mac.toUpperCase())
 const filters=['','on','off','diff']
-const phases={apply:'Änderungen werden übernommen …',preview:'Änderungen werden geprüft …',add:'Box wird verbunden …',status:'Boxen und Geräte werden geladen …',detail:'Gerätedaten werden geprüft …',dns:'DNS wird geprüft …',lock:'Box wird gesperrt …',remove:'Box wird entfernt …'}
+const phases={startup:'Übersicht wird geladen …',apply:'Änderungen werden übernommen …',preview:'Änderungen werden geprüft …',add:'Box wird verbunden …',status:'Boxen und Geräte werden geladen …',detail:'Gerätedaten werden geprüft …',dns:'DNS wird geprüft …',lock:'Box wird gesperrt …',remove:'Box wird entfernt …'}
 
 async function api(action, data = {}) {
+    if(['status','apply','lock','add','remove'].includes(action)){revision++;pendingLive=null}
     $('#phase').textContent=phases[action]||'Daten werden geladen …'
     if(!overlay.open)overlay.showModal()
     if(action==='add'){
@@ -96,6 +97,7 @@ async function run(fn) {
         busy = false;
         document.body.classList.remove('wait');
         overlay.close()
+        applyPending()
     }
 }
 
@@ -106,7 +108,10 @@ function load(data) {
     assistant=!!data.assistant;boxes = data.boxes;
     demo = data.demo;
     $('#mode').textContent = demo ? 'DEMO' : ''
-    $('#time').textContent = 'Stand ' + new Date().toLocaleTimeString('de-DE')
+    const stamp = new Date(data.captured || Date.now()).toLocaleTimeString('de-DE')
+    $('#time').textContent = 'Stand ' + stamp
+    $('#cache').hidden = !data.cached
+    $('#cache').textContent = 'Zwischenspeicher · Stand ' + stamp + (data.refresh ? ' · Live-Abfrage läuft …' : '')
     rows = boxes.flatMap((b, i) => b.rows.map(r => ({
         ...r,
         b: i,
@@ -140,6 +145,15 @@ function load(data) {
     render()
 }
 
+function badges(b) {
+    if (b.locked) return pill('Gesperrt')
+    const master=b.mesh==='Mesh-Master'
+    const role=b.mesh==='Mesh-Mitglied'?'Mesh-Client':b.mesh==='Unbekannt'?'Mesh unklar':b.mesh
+    return pill(role,master?'master':role==='Mesh-Client'?'client':'amber') +
+        (b.dhcp===true?pill('DHCP','service'):b.dhcp===null?pill('DHCP unklar','amber'):pill('DHCP aus')) +
+        (b.dns?.length?'<span title="DNS-Anfrage an diese Box beantwortet">'+pill('DNS','service')+'</span>':pill('DNS unbestätigt'))
+}
+
 function render() {
     $('nav').innerHTML = pages.map((t, i) => '<button data-act="page" data-id="' + i + '" class="' + (page === i ? 'on' : '') + '">' + icon(i) + t + '</button>').join('')
     const online = boxes.filter(b => !b.locked),
@@ -151,7 +165,7 @@ function render() {
     if (page === 0) {
         if(assistant)s+='<div class="card bar"><div><h3>Home Assistant · Namensabgleich</h3><small>Automationen verwenden die Zugänge aus der App-Konfiguration.</small></div>'+btn('sync-log','Letzten Lauf anzeigen')+'</div>'
         if (!boxes.length) s += '<div class="card"><h2>Erste Box einrichten</h2><p>Lokale IPv4-Adresse und FRITZ!Box-Benutzer eingeben. Für die Rollenerkennung den Zugriff für Anwendungen über TR-064 aktivieren.</p>Die Zugangsdaten bleiben im Arbeitsspeicher. Nach einem Neustart erneut anmelden.</div>'
-        s += '<div class="grid">' + boxes.map((b, i) => '<div class="card"><div class="bar"><h2>' + esc(b.name) + '</h2>' + pill(b.locked ? 'Gesperrt' : 'Verbunden', b.locked ? '' : 'green') + '</div><p>' + esc(b.host) + ' · ' + esc(b.mac) + '</p>' + (b.locked ? esc(b.error || 'Bitte anmelden.') : esc(b.model) + ' ' + esc(b.firmware) + '<div class="line">' + pill(b.mesh, b.mesh === 'Mesh-Master' ? 'green' : '') + pill('DHCP ' + (b.dhcp === null ? 'unklar' : b.dhcp ? 'aktiv' : 'aus'), b.dhcp ? 'green' : '') + pill(b.dns.length ? 'DNS antwortet' : 'DNS unbestätigt', b.dns.length ? 'green' : '') + '</div>' + b.rows.length + ' Profile · ' + b.rows.filter(reserved).length + ' Reservierungen' + (b.dhcp && b.pool ? '<small>DHCP-Bereich · ' + esc(b.pool) + '</small>' : '') + '<small>DNS laut TR-064 · ' + esc(b.servers || 'unbekannt') + '</small>' + (b.mesh_source?'<small>Mesh-Erkennung · '+esc(b.mesh_source)+'</small>':'') + b.warnings.map(x => '<div class="warn">' + esc(x) + '</div>').join('')) + (!demo ? '<div class="line">' + (b.locked ? btn('login', 'Anmelden', i) : btn('lock', 'Sperren', i)) + btn('remove', 'Entfernen', i, 'danger') + '</div>' : '') + '</div>').join('') + '</div>'
+        s += '<div class="grid">' + boxes.map((b, i) => '<div class="card"><div class="boxTitle"><h2>' + esc(b.name) + '</h2>' + badges(b) + '</div><p>' + esc(b.host) + ' · ' + esc(b.mac) + '</p>' + (b.locked ? esc(b.error || 'Bitte anmelden.') : esc(b.model) + ' ' + esc(b.firmware) + '<small class="connected">Verbunden</small>' + b.rows.length + ' Profile · ' + b.rows.filter(reserved).length + ' Reservierungen' + (b.dhcp && b.pool ? '<small>DHCP-Bereich · ' + esc(b.pool) + '</small>' : '') + '<small>DNS laut TR-064 · ' + esc(b.servers || 'unbekannt') + '</small>' + (b.mesh_source?'<small>Mesh-Erkennung · '+esc(b.mesh_source)+'</small>':'') + b.warnings.map(x => '<div class="warn">' + esc(x) + '</div>').join('')) + (!demo ? '<div class="line">' + (b.locked ? btn('login', 'Anmelden', i) : btn('lock', 'Sperren', i)) + btn('remove', 'Entfernen', i, 'danger') + '</div>' : '') + '</div>').join('') + '</div>'
     } else {
         if (page === 1) s += '<div class="stats">' + [
             [groups.length, 'Geräte'],
@@ -187,31 +201,48 @@ function list() {
     let head = [],
         body = []
     const info = r => '<b>' + esc(r.ip || 'Ohne IP') + '</b><small class="mono">' + esc(r.mac) + '</small>'
-    if (page === 1) {
-        head = ['IP / MAC', ...boxes.map(b => b.name), 'Status', 'Aktion']
-        for (let g of groups) {
-            const selected=$('#boxFilter').value
+    function addRow(r,on,act,cells,trash=false){
+        const label=on?'Aktiv':'Inaktiv'
+        const status='<span class="dot" role="img" aria-label="'+label+'" title="'+label+'"></span>'
+        const remove=trash?'<button type="button" class="trash" data-act="release" data-id="'+r.i+'" title="Reservierung aufheben" aria-label="Reservierung aufheben"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg></button>':''
+        body.push('<tr tabindex="0" data-id="'+r.i+'" data-act="'+act+'" class="'+(on?'online':'offline')+'">'+
+            cells.map(v=>'<td>'+v+'</td>').join('')+'<td class="state">'+status+'</td>'+(page===2?'<td class="bin">'+remove+'</td>':'')+'</tr>')
+    }
+    if (page===1) {
+        head=['IP / MAC',...boxes.map(b=>b.name),'Status']
+        const selected=$('#boxFilter').value
+        for(const g of groups){
             if(selected!==''&&!g.some(x=>x.b===Number(selected)))continue
-            let r = g[0],
-                diff = issues.some(x => x[0] === r && x[3] === 'edit'),
-                on = g.some(live)
-            if (!g.some(ok) || filter === 'diff' && !diff || filter === 'on' && !on || filter === 'off' && on) continue
-            body.push([info(r), ...boxes.map((b, i) => g.filter(x => x.b === i).map(x => esc(name(x)) + (r.ip !== x.ip ? '<small>' + esc(x.ip) + '</small>' : '')).join('<br>') || '—'), pill(on ? 'Aktiv' : 'Inaktiv', on ? 'green' : '') + (diff ? '<br>' + pill('Name prüfen', 'amber') : ''), (g.some(protectedDevice) ? '' : btn('edit', 'Bearbeiten', r.i, 'text')) + ' ' + btn('detail', 'Prüfen', r.i, 'text')])
+            const r=g[0], diff=issues.some(x=>x[0]===r&&x[3]==='edit')
+            const on=selected===''?g.some(live):g.some(x=>x.b===Number(selected)&&live(x))
+            if(!g.some(ok)||filter==='diff'&&!diff||filter==='on'&&!on||filter==='off'&&on)continue
+            addRow(r,on,'edit',[info(r)+(diff?pill('Abweichung','amber'):''),...boxes.map((b,i)=>g.filter(x=>x.b===i).map(x=>esc(name(x))+(r.ip!==x.ip?'<small>'+esc(x.ip)+'</small>':'')).join('<br>')||'—')])
         }
-    } else if (page === 2) {
-        head = ['Gemeldete IP / MAC', 'Gerät', 'Box', 'Status', 'Aktion']
-        for (let r of rows.filter(reserved).filter(ok)) body.push([info(r), esc(name(r)), esc(boxes[r.b].name), pill(live(r) ? 'Aktiv' : 'Inaktiv', live(r) ? 'green' : ''), boxes[r.b].dhcp === true ? btn('reserve', 'Bearbeiten', r.i, 'text') + btn('release', 'Aufheben', r.i, 'danger') : btn('detail', 'Prüfen', r.i)])
+    } else if(page===2) {
+        head=['Gemeldete IP / MAC','Gerät','Box','Status','']
+        for(const r of rows.filter(reserved).filter(ok)){
+            const canEdit=boxes[r.b].dhcp===true
+            addRow(r,live(r),canEdit?'reserve':'detail',[info(r),esc(name(r)),esc(boxes[r.b].name)],canEdit)
+        }
     } else {
-        head = ['Gerät', 'Befund', 'Empfehlung', 'Aktion']
-        for (const g of groups){
+        head=['Gerät','Befund','Empfehlung','Status']
+        for(const g of groups){
             const hits=issues.filter(x=>g.includes(x[0]))
             if(!hits.length || !(g.some(ok)||hits.some(x=>x[1].toLowerCase().includes(term.toLowerCase()))))continue
             const r=g[0]
             const unique=i=>[...new Set(hits.map(x=>esc(x[i])))].join('<br>')
-            body.push([esc(name(r))+'<small>'+esc(r.mac)+'</small><small>'+[...new Set(g.map(x=>esc(boxes[x.b].name)))].join(' · ')+'</small>',unique(1),unique(2),btn('detail','Prüfen',r.i,'text')])
+            addRow(r,g.some(live),'info',[esc(name(r))+'<small>'+esc(r.mac)+'</small><small>'+[...new Set(g.map(x=>esc(boxes[x.b].name)))].join(' · ')+'</small>',unique(1),unique(2)])
         }
     }
-    $('#list').innerHTML = body.length ? '<div class="sheet"><table><thead><tr>' + head.map(t => '<th>' + esc(t) + '</th>').join('') + '</tr></thead><tbody>' + body.map(line => '<tr>' + line.map(v => '<td>' + v + '</td>').join('') + '</tr>').join('') + '</tbody></table></div><small>' + body.length + ' Einträge</small>' : '<div class="card">Keine passenden Einträge.</div>'
+    $('#list').innerHTML=body.length?'<div class="sheet"><table><thead><tr>'+head.map(t=>'<th>'+esc(t)+'</th>').join('')+'</tr></thead><tbody>'+body.join('')+'</tbody></table></div><small>'+body.length+' Einträge</small>':'<div class="card">Keine passenden Einträge.</div>'
+}
+
+function findings(group){
+    const hits=issues.filter(v=>group.includes(v[0]))
+    return hits.map(([x,title,tip])=>'<div class="finding"><b>'+esc(title)+'</b><small>'+esc(boxes[x.b].name)+'</small>'+esc(tip)+'</div>').join('')
+}
+function facts(pairs){
+    return '<dl class="facts">'+pairs.map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(v||'—')+'</dd>').join('')+'</dl>'
 }
 
 function modal(title, html, submit, fn) {
@@ -329,11 +360,21 @@ async function action(a, i) {
         }));
         return
     }
+    if (a === 'info') {
+        const g=groups.find(g=>g.includes(r))
+        modal('Informationen · '+name(r),'<p>'+esc(r.mac)+'</p>'+findings(g)+'<div class="line">'+btn('detail','Prüfen',r.i,'primary')+(g.some(protectedDevice)?'':btn('edit','Namen bearbeiten',r.i))+'</div>')
+        return
+    }
     if (a === 'edit') {
         const g = groups.find(g => g.includes(r))
+        const checkBtn=btn('detail','Prüfen',r.i)
+        if(g.some(protectedDevice)){
+            modal('Infrastruktur · '+name(r),g.map(tile).join('')+'<p>Namensänderung für dieses Infrastrukturprofil gesperrt.</p>'+checkBtn)
+            return
+        }
         const names=g.map((x,j)=>'<label class="choice"><input type="radio" name="source" value="'+x.i+'" '+(j===0?'checked':'')+'><span>'+esc(name(x))+'<small>'+esc(boxes[x.b].name)+' · '+esc(x.ip)+'</small></span></label>').join('')
         const targets=g.map(x=>'<label class="choice"><input type="checkbox" name="target" value="'+x.i+'" '+(g.length===1?'checked':'')+'>'+esc(boxes[x.b].name)+'</label>').join('')
-        modal('Namen abgleichen','<p>'+esc(r.mac)+'</p><h3>Welchen Namen übernehmen?</h3>'+names+'<label class="choice"><input type="radio" name="source" value="manual">Eigener Name</label>'+field('Neuer Name','value',name(g[0]))+'<h3>Auf diesen Boxen ändern</h3>'+targets,'Vorschau',f=>{
+        modal('Namen abgleichen','<div class="bar line"><span>'+esc(r.mac)+'</span>'+checkBtn+'</div><h3>Welchen Namen übernehmen?</h3>'+names+'<label class="choice"><input type="radio" name="source" value="manual">Eigener Name</label>'+field('Neuer Name','value',name(g[0]))+'<h3>Auf diesen Boxen ändern</h3>'+targets,'Vorschau',f=>{
             const selected=f.getAll('target').map(v=>rows[Number(v)])
             if(!selected.length)throw Error('Mindestens eine Zielbox auswählen.')
             return preview('name',selected,f.get('value'))
@@ -358,21 +399,26 @@ async function action(a, i) {
     if (['release', 'delete','retire'].includes(a)) return preview(a, [r])
     if (a === 'detail') {
         const group = groups.find(g => g.includes(r))
-        let html = ''
+        const editing=!!$('#form [name=source]')
+        const draft=editing?new FormData($('form')):null
+        const hits=findings(group)
+        let html='<p class="mono">'+esc(r.mac)+'</p>'+(hits?'<details class="summary"><summary>Hinweise und Empfehlungen</summary>'+hits+'</details>':'')
         for (let x of group) {
-            html += tile(x)
+            html+='<article class="check"><div class="bar"><h3>'+esc(boxes[x.b].name)+'</h3>'+pill(live(x)?'Aktiv':'Inaktiv',live(x)?'green':'')+'</div><strong>'+esc(name(x))+'</strong>'
+            html+=facts([['Aktuelle IP',x.ip],['Reservierung',reserved(x)?'Ja':'Nein']])
             try {
                 const d = await api('detail', {
                     host: boxes[x.b].host,
                     row: x.row
                 })
-                html += 'IPv4 · ' + esc(d.ipv4.join(', ') || '—') + '<br>Weitere MACs · ' + esc(x.maclist || '—') + '<br>Nachbarname · ' + esc(d.neighbor || '—') + '<br>Mesh-ID · ' + esc(d.mesh || '—') + '<br>Reservierung · ' + (reserved(x) ? 'Ja' : 'Nein')
+                html+=facts([['IPv4 im Profil',d.ipv4.join(', ')],['Nachbarname',d.neighbor]])
+                html+='<details><summary>Technische Details</summary>'+facts([['Profil-ID',x.UID],['MAC-Liste',x.maclist],['Mesh-ID',d.mesh],['Modell',d.model],['Nexus',d.nexus]])+'</details>'
                 if(d.repeater && x.active==='0' && !boxes.some(b=>b.mac===x.mac.toUpperCase()||b.host===x.ip)){
                     html+=reserved(x)?'<div class="warn">Vor dem Entfernen die DHCP-Reservierung prüfen und aufheben.</div>':'<div class="line">'+btn('retire','Repeater entfernen · '+boxes[x.b].name,x.i,'danger')+'</div>'
                 }
                 else if(!group.some(protectedDevice)&&!d.mesh&&!d.rules&&!/fritz!|repeater/i.test(d.model||'')&&issues.some(v=>v[0]===x&&v[3]==='delete')&&!issues.some(v=>v[0]===x&&v[3]==='detail'))html+='<div class="line">'+btn('delete','Löschung prüfen · '+boxes[x.b].name,x.i,'danger')+'</div>'
             } catch (e) {
-                html += esc(e.message)
+                html += '<div class="error">' + esc(e.message) + '</div>'
             }
             if (boxes[x.b].dns?.length && x.ip && /^[a-zA-Z0-9-]+$/.test(name(x))) {
                 try {
@@ -382,16 +428,32 @@ async function action(a, i) {
                         ip: x.ip
                     })
                     const fmt = v => v === null ? 'Keine Antwort' : v.join(', ') || 'Kein Eintrag'
-                    html += '<div class="tile">A · ' + esc(fmt(q.a)) + '<br>PTR · ' + esc(fmt(q.ptr)) + '<br>' + pill(q.a?.length === 1 && q.a[0] === x.ip && q.ptr?.some(n => n.toLowerCase() === name(x).toLowerCase() + '.fritz.box') ? 'DNS passend' : 'DNS prüfen') + '</div>'
+                    const match=q.a?.length===1 && q.a[0]===x.ip && q.ptr?.some(n=>n.toLowerCase().replace(/\.$/,'')===name(x).toLowerCase()+'.fritz.box')
+                    html+='<div class="dnsBlock">'+pill(match?'DNS passend':'DNS prüfen',match?'green':'amber')+facts([['Name → IP (A)',fmt(q.a)],['IP → Name (PTR)',fmt(q.ptr)]])+'</div>'
                 } catch (e) {
-                    html += esc(e.message)
+                    html+='<div class="error">'+esc(e.message)+'</div>'
                 }
-            }
+            } else html+='<small>DNS-Prüfung nicht verfügbar</small>'
+            html+='</article>'
         }
-        if(group.some(x=>issues.some(v=>v[0]===x&&v[3]==='edit'))&&!group.some(protectedDevice))html+=btn('edit','Namen abgleichen',r.i)
-        modal('Geräteprüfung', html)
+        if(!group.some(protectedDevice))html+=btn('backedit',draft?'Zurück zur Bearbeitung':'Namen bearbeiten',r.i)
+        modal('Geräteprüfung',html)
+        const back=$('[data-act=backedit]')
+        if(back)back.onclick=async e=>{
+            e.stopPropagation()
+            await action('edit',r.i)
+            if(!draft)return
+            for(const el of document.querySelectorAll('[name=target],[name=source]'))el.checked=draft.getAll(el.name).includes(el.value)
+            $('[name=value]').value=draft.get('value')
+        }
     }
 }
+document.addEventListener('keydown',e=>{
+    if(e.target.matches('tr[data-act]') && ['Enter',' '].includes(e.key)){
+        e.preventDefault()
+        e.target.click()
+    }
+})
 document.addEventListener('click', e => {
     const el = e.target.closest('[data-act]');
     if (el) run(() => action(el.dataset.act, Number(el.dataset.id)))
@@ -497,4 +559,36 @@ function mapAction(a,k){
     draw()
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&expanded&&!dialog.open&&!busy){expanded=false;render()}})
-run(()=>reload())
+// Keep the cached inventory interactive. Never replace row references inside an open dialog.
+let pendingLive=null, revision=0
+function applyPending(){
+    if(!pendingLive || dialog.open || busy)return
+    const fresh=pendingLive
+    pendingLive=null
+    const box=$('#boxFilter')?.value
+    const host=box?boxes[Number(box)]?.host:null
+    const search=document.activeElement===$('#search')
+    load(fresh)
+    if(host && $('#boxFilter')){
+        const i=boxes.findIndex(b=>b.host===host&&!b.locked)
+        if(i>=0){$('#boxFilter').value=String(i);list()}
+    }
+    if(search)$('#search')?.focus()
+}
+dialog.addEventListener('close',applyPending)
+run(async()=>{
+    const initial=await api('startup')
+    load(initial)
+    if(!initial.refresh)return
+    const id=revision
+    send('status',{}).then(data=>{
+        if(id!==revision)return
+        pendingLive=data
+        $('#cache').textContent='Live-Daten bereit · Ansicht wird nach dem Schließen aktualisiert'
+        applyPending()
+    }).catch(e=>{
+        if(id!==revision)return
+        $('#cache').textContent='Zwischenspeicher · Live-Abfrage fehlgeschlagen'
+        notice(e.message)
+    })
+})

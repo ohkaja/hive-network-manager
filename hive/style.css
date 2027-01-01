@@ -50,3 +50,46 @@ body.wait{opacity:1}
 #tree h3{margin:24px 0 8px}
 .loose{display:grid;grid-template-columns:repeat(3,232px);column-gap:12px}
 @media(max-width:850px){#mapPane .tools select{flex:1;min-width:105px}#mapPane button{font-size:12px;padding:6px}#mapPane .tools input{width:100%}.loose{grid-template-columns:232px}#mapPane{padding:7px}nav{scrollbar-width:thin}}
+
+/* Box roles and live inventory */
+#cache:not([hidden]){display:block;color:#175988;margin-bottom:12px}
+.boxTitle{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.boxTitle h2{margin-right:4px;overflow-wrap:anywhere}
+.boxTitle .pill{font-weight:650;font-size:12px;line-height:18px}
+.master{background:#005f9e;color:white}
+.client{background:#dcecff;color:#114979}
+.service{background:#dcf4e8;color:#126447}
+.connected{color:#197453;margin:3px 0 12px}
+#list tbody tr{cursor:pointer;--fill:#f1f3f5;--hover:#e2e7ec;--dot:#778491}
+#list tr.online{--fill:#e9f8ef;--hover:#d6f1e2;--dot:#13814e}
+#list tbody td{background:var(--fill);border-color:#dbe5e3}
+#list tr:is(:hover,:focus-visible) td{background:var(--hover)}
+#list tr:focus-visible{outline:2px solid #006cb4;outline-offset:-2px}
+#list td.state,#list td.bin,#list th:last-child,#list th:has(+th:empty){text-align:center;min-width:68px;width:1%}
+#list td.bin,#list th:empty{min-width:46px;padding:4px}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--dot);box-shadow:0 0 0 4px color-mix(in srgb,var(--dot) 12%,transparent)}
+.trash{background:transparent;color:#9e3733;width:40px;height:40px;padding:0;border-color:transparent}
+.trash:hover,.trash:focus-visible{background:#ffeeeb;border-color:#efb6b2}
+#list .amber{margin-top:5px;font-size:12px}
+.finding,.check{padding:14px;border:1px solid #d5e0e9;border-radius:8px;margin:12px 0;overflow-wrap:anywhere}
+.finding{background:#fffaf0;border-color:#f0dfb8}
+.finding small{margin:2px 0 6px}
+.check .bar{margin-bottom:8px}
+.check summary,.summary summary{cursor:pointer;color:#08639f;font-weight:600}
+.facts{display:grid;grid-template-columns: minmax(100px,36%) 1fr;gap:5px 12px;margin:6px 0;font-size:14px}
+.facts dt{color:#526a80}
+.facts dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.check details{margin:10px 0}
+.dnsBlock{border-top:1px solid #dce5eb;margin-top:12px;padding-top:12px}
+.check .pill{font-weight:600}
+dialog:has(.check){width:min(720px,96vw)}
+#form h2{overflow-wrap:anywhere}
+@media(max-width:600px){
+ dialog{padding:16px}
+ .check{padding:12px}
+ #list td,#list th{padding:10px 8px;min-width:90px}
+ #list td:first-child{min-width:155px}
+ .facts{gap:4px 8px;font-size:13px}
+}
+@media(max-width:500px){.brand{font-size:15px;letter-spacing:0;white-space:nowrap}.brand svg{width:24px}#mode{font-size:10px}#settings{padding:1px}#refresh{padding:5px}header{padding:0 6px;flex-wrap:wrap}}
+#cache[hidden]{display:none}

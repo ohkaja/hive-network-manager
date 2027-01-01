@@ -1,4 +1,4 @@
-# HIVE Network Manager 0.4.2 · Beta
+# HIF!E Manager 0.5.0 · Beta
 
 Lokale Weboberfläche für eine oder mehrere FRITZ!Boxen im gleichen Heimnetz. Die App startet ohne vorkonfigurierte Zugangsdaten. Der automatische Namensabgleich erfordert eine separat eingerichtete HA-Automation.
 
@@ -14,7 +14,7 @@ Alternativ im Ordner hive eine virtuelle Python-Umgebung anlegen, requirements.t
 ## Home Assistant OS
 
 1. Den frisch entpackten Ordner hive einschließlich Dockerfile und config.yaml in die Samba-Freigabe local_apps kopieren. Bei älteren Installationen kann diese Freigabe addons heißen. Keine Windows-Laufzeitdaten oder .venv mitkopieren.
-2. Einstellungen → Apps → App installieren → Menü → Nach Updates suchen. Unter „Lokale Apps“ HIVE Network Manager installieren. Der Build benötigt Internetzugriff. Unterstützte Architekturen sind amd64 und aarch64.
+2. Einstellungen → Apps → App installieren → Menü → Nach Updates suchen. Unter „Lokale Apps“ HIF!E Manager installieren. Der Build benötigt Internetzugriff. Unterstützte Architekturen sind amd64 und aarch64.
 3. App starten und Weboberfläche öffnen. Optional in der Seitenleiste anzeigen. Die App akzeptiert im Container nur den Supervisor als Ingress-Quelle. Keine Portweiterleitung einrichten. Die Demo läuft separat auf dem PC.
 4. Über die Oberfläche anmelden. Die App benötigt keinen Home-Assistant-Token und liest keine HA-Geräteregistrierung.
 
@@ -42,7 +42,9 @@ Im Ordner hive führt python -m unittest -v die Offline-Tests aus. Browserfunkti
 - https://fritz.support/resources/TR-064_LAN_Host_Config_Management.pdf
 - https://fritz.support/resources/TR-064_First_Steps.pdf
 
-## Update auf 0.4.2
+## Update auf 0.5.0
+
+Bei Einrichtung über GitHub in Home Assistant das angebotene Update installieren. Nach einem Neustart die Boxen erneut entsperren.
 
 Vor dem Update die App beenden. Unter Windows die neuen Dateien in den vorhandenen Ordner hive kopieren. Das Verzeichnis .hive mit den Boxdaten bleibt erhalten. Bei Home Assistant die Dateien der lokalen App ersetzen, nach Updates suchen, aktualisieren und neu starten. Anschließend den Browser neu laden und die Boxen erneut entsperren.
 
@@ -61,7 +63,7 @@ Informationen → Gerät → Prüfen → Repeater entfernen. Alternativ über Ne
 ## Neu in 0.4.2
 
 - Beim Verbinden zeigen bis zu acht Schritte den Fortschritt der Abfrage. Die Oberfläche fragt den aktuellen Stand alle 180 ms ab. Kurze Schritte können übersprungen werden.
-- Unter Netzwerkübersicht startet die gemeinsame Ansicht am erkannten Mesh-Master. Eine einzelne Box bildet in ihrer Ansicht die Wurzel. Die Links stammen aus den jeweiligen Mesh-Listen. HIVE fasst eindeutige MAC-Adressen und bekannte Aliasse zusammen und wählt für die Baumdarstellung einen Pfad je Gerät. Dabei bevorzugt HIVE direkte WLAN-Verbindungen und LAN-Verbindungen mit LLDP vor Sammelmeldungen an LAN-Ports. Bei gleichartigen Angaben hat die Master-Sicht Vorrang. Der Baum zeigt eine mögliche Topologie. Physische Verkabelung und tatsächliche Weiterleitung können abweichen.
+- Unter Netzwerkübersicht startet die gemeinsame Ansicht am erkannten Mesh-Master. Eine einzelne Box bildet in ihrer Ansicht die Wurzel. Die Links stammen aus den jeweiligen Mesh-Listen. HIF!E Manager fasst eindeutige MAC-Adressen und bekannte Aliasse zusammen und wählt für die Baumdarstellung einen Pfad je Gerät. Dabei bevorzugt HIF!E Manager direkte WLAN-Verbindungen und LAN-Verbindungen mit LLDP vor Sammelmeldungen an LAN-Ports. Bei gleichartigen Angaben hat die Master-Sicht Vorrang. Der Baum zeigt eine mögliche Topologie. Physische Verkabelung und tatsächliche Weiterleitung können abweichen.
 - Knoten anklicken, um Quellen, zusätzliche Pfade und Geräteprofile zu sehen. Bei eindeutiger Haupt-MAC ist der Namensdialog erreichbar. Eine eigene IP oder eine ähnliche Bezeichnung reicht nicht als Identitätsnachweis. Die Namensauswahl kann in der Einzelansicht ebenfalls alle verbundenen Boxen mit gleicher Haupt-MAC anbieten.
 - RX/TX sind gemeldete Verbindungsraten in Mbit/s aus Sicht der jeweiligen Linkmeldung. Sie messen keinen Nutzdatendurchsatz. Band und Empfangswert erscheinen nur bei geeigneten Angaben. Ein DNS-Badge zeigt eine erfolgreiche Testantwort. Geräte ohne gemeldeten Link stehen separat. Gestrichelte Abschnitte markieren unsichere LAN-Pfade.
 - Suche und Filter zeigen passende Äste mit übergeordneten Geräten. Ohne Filter lassen sich einzelne Äste einklappen. Das Vollbild nutzt den gesamten verfügbaren Bereich der App. Escape beendet die vergrößerte Ansicht.

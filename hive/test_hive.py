@@ -18,6 +18,23 @@ class Cases(unittest.TestCase):
         simulation.db = self.prev
         main.plans.clear()
 
+    def test_startup_snapshot(self):
+        with patch.object(main, "status", wraps=main.status) as status:
+            self.assertTrue(main.dispatch(dict(action="startup"))["cached"])
+            status.assert_not_called()
+            main.snapshot = (main.time.monotonic() - 31, main.snapshot[1])
+            self.assertTrue(main.dispatch(dict(action="startup"))["refresh"])
+            main.snapshot = (main.time.monotonic() - 301, main.snapshot[1])
+            self.assertNotIn("cached", main.dispatch(dict(action="startup")))
+            main.dispatch(dict(action="status"))
+            self.assertEqual(status.call_count, 2)
+
+    def test_invalidate_before_apply(self):
+        self.assertIsNotNone(main.snapshot)
+        with self.assertRaises(Stop):
+            main.dispatch(dict(action="apply", token="expired"))
+        self.assertIsNone(main.snapshot)
+
     def preview(self, n, op, boxes, value="Test"):
         rows = [b["rows"][n] for b in boxes]
         return main.dispatch(

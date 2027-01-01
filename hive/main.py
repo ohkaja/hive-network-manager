@@ -27,6 +27,8 @@ boxes = (
 )
 keys = {}
 plans = {}
+# Short-lived process cache, never persisted. Access is serialized by lock.
+snapshot = None
 lock = threading.Lock()
 if demo:
     from simulation import boxes, connect, detect, keys, lookup
@@ -139,7 +141,11 @@ def status(focus=None, report=lambda i: None, loaded=None):
         items = list(pool.map(read, boxes.items()))
     report(7)
     resolve(items)
-    return dict(boxes=items, demo=demo, maps=views(items), assistant=ha)
+    global snapshot
+    result = dict(boxes=items, demo=demo, maps=views(items), assistant=ha,
+                  captured=int(time.time() * 1000))
+    snapshot = (time.monotonic(), result)
+    return result
 
 
 def details(c, row):
@@ -380,7 +386,14 @@ def dispatch(q, report=lambda i: None):
     for k in list(plans):
         if plans[k][0] < now:
             del plans[k]
+    global snapshot
     action = q["action"]
+    if action == "startup":
+        if snapshot and now - snapshot[0] < 300:
+            return dict(snapshot[1], cached=True, refresh=now - snapshot[0] >= 30)
+        return status()
+    if action in ("apply", "lock", "remove", "add", "status"):
+        snapshot = None
     if action == "sync_report":
         path = folder / "sync.json"
         return {
