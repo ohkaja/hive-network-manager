@@ -1,18 +1,37 @@
 blueprint:
   name: HIF!E Manager – FRITZ!Box-Namen abgleichen
-  description: Einseitiger Namensabgleich über die App HIF!E Manager ab 0.4.1. Beide Zugangsdaten in den App-Optionen eintragen.
+  description: >-
+    HIF!E Manager ab 0.7.0. Beide Boxen für Automationen freigeben. Je Seite entweder
+    ein HA-Gerät mit passender Haupt-MAC wählen oder die IPv4-Adresse eintragen.
+    Zunächst Vorschau ausführen und in der App prüfen. Automatisches Schreiben zusätzlich
+    in der App erlauben. Die IP-Freigabeliste und Richtungsprüfung gelten auch hier.
+  source_url: https://github.com/ohkaja/hive-network-manager/blob/main/blueprints/automation/hive/hive_namen.yaml
   domain: automation
   input:
     hive_app:
       name: Installierte App HIF!E Manager
       selector:
         app: {}
+    source_device:
+      name: Quellbox · Home-Assistant-Gerät
+      description: FRITZ!Box mit genau einer passenden MAC auswählen. Bei manueller IP leer lassen.
+      default: ""
+      selector:
+        device: {}
     source:
-      name: Quellbox · IPv4
+      name: Quellbox · alternativ IPv4
+      default: ""
       selector:
         text: {}
+    target_device:
+      name: Zielbox · Home-Assistant-Gerät
+      description: FRITZ!Box mit genau einer passenden MAC auswählen. Bei manueller IP leer lassen.
+      default: ""
+      selector:
+        device: {}
     target:
-      name: Zielbox · IPv4
+      name: Zielbox · alternativ IPv4
+      default: ""
       selector:
         text: {}
     sync_time:
@@ -30,6 +49,16 @@ blueprint:
               value: preview
             - label: Namen auf der Zielbox ändern
               value: apply
+    max_changes:
+      name: Änderungslimit je Lauf
+      description: Bei Überschreitung wird nichts geschrieben. Das niedrigere Limit aus App und Blueprint gilt.
+      default: 10
+      selector:
+        number:
+          min: 1
+          max: 100
+          step: 1
+          mode: box
     manual_only:
       name: Nur manuell vergebene Quellnamen
       default: true
@@ -42,6 +71,11 @@ blueprint:
       selector:
         text:
           multiple: true
+variables:
+  src_device: !input source_device
+  dst_device: !input target_device
+  src_ip: !input source
+  dst_ip: !input target
 triggers:
   - trigger: time
     at: !input sync_time
@@ -51,9 +85,22 @@ actions:
       app: !input hive_app
       input:
         command: sync_names
-        source: !input source
-        target: !input target
+        source: >-
+          {%- if src_device -%}
+            {%- set macs = (device_attr(src_device, 'connections') or []) | selectattr('0', 'eq', 'mac') | map(attribute='1') | list -%}
+            mac/{{ macs[0] if macs | length == 1 and not (src_ip | trim) else 'invalid' }}
+          {%- else -%}
+            {{ src_ip | trim }}
+          {%- endif -%}
+        target: >-
+          {%- if dst_device -%}
+            {%- set macs = (device_attr(dst_device, 'connections') or []) | selectattr('0', 'eq', 'mac') | map(attribute='1') | list -%}
+            mac/{{ macs[0] if macs | length == 1 and not (dst_ip | trim) else 'invalid' }}
+          {%- else -%}
+            {{ dst_ip | trim }}
+          {%- endif -%}
         mode: !input operation
+        max_changes: !input max_changes
         manual_only: !input manual_only
         exclude: !input exclude
 mode: single
