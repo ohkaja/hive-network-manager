@@ -1,3 +1,10 @@
+## 0.8.2
+
+- Die Boxübersicht zeigt aktive DHCP-Server in Orange und bestätigte DNS-Dienste in Lila.
+- Löschaktionen haben rote Schaltflächen mit weißer Schrift oder weißem Symbol.
+- Dialoge lassen sich oben rechts über ein X schließen. Fehlermeldungen erfordern weiterhin „Verstanden“.
+- Der Namensabgleich öffnet „Status und Protokoll“ und lässt „Informationen und Einrichtung“ eingeklappt.
+
 ## 0.8.1
 
 - Die orange DHCP-Markierung steht direkt neben dem Gerätenamen. Am Desktop erscheint sie in der Spalte der zuständigen Box.

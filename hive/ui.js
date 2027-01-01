@@ -175,7 +175,7 @@ function syncPanel(){
     modal('Home Assistant · Namensabgleich',
         '<details class="syncArea" open><summary>Status und Protokoll</summary>'+syncChoice()+
         '<small id="otherSync" hidden>Das letzte Protokoll gehört zu einer anderen Automation.</small><div id="lastSync">'+syncCard()+logDetails(runReport)+'</div></details>'+
-        '<details class="syncArea" '+(!runReport?'open':'')+'><summary>Informationen und Einrichtung</summary>'+syncInfo()+'</details>')
+        '<details class="syncArea"><summary>Informationen und Einrichtung</summary>'+syncInfo()+'</details>')
     $('#syncEntity').onchange=e=>{
         chosen=e.target.value
         try{localStorage.setItem(syncPref,chosen)}catch{}
@@ -281,8 +281,8 @@ function badges(b) {
     const master=b.mesh==='Mesh-Master'
     const role=b.mesh==='Mesh-Mitglied'?'Mesh-Client':b.mesh==='Unbekannt'?'Mesh unklar':b.mesh
     return pill(role,master?'master':role==='Mesh-Client'?'client':'amber') +
-        (b.dhcp===true?pill('DHCP','service'):b.dhcp===null?pill('DHCP unklar','amber'):pill('DHCP aus')) +
-        (b.dns?.length?'<span title="DNS-Anfrage an diese Box beantwortet">'+pill('DNS','service')+'</span>':pill('DNS unbestätigt'))
+        (b.dhcp===true?pill('DHCP','dhcpRole'):b.dhcp===null?pill('DHCP unklar','amber'):pill('DHCP aus')) +
+        (b.dns?.length?'<span title="DNS-Anfrage an diese Box beantwortet">'+pill('DNS','dnsRole')+'</span>':pill('DNS unbestätigt'))
 }
 
 const strokes={
@@ -399,11 +399,13 @@ function facts(pairs){
     return '<dl class="facts">'+pairs.map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(v||'—')+'</dd>').join('')+'</dl>'
 }
 
-function modal(title, html, submit, fn) {
+function modal(title, html, submit, fn, destructive=false) {
     clearTimeout(closeTimer)
     acknowledge=false
     handler = fn
-    $('#form').innerHTML = '<h2>' + esc(title) + '</h2>' + html + '<div id="error" role="alert"></div><div class="actions">' + btn('close', submit ? 'Abbrechen' : 'Schließen') + (submit ? '<button type="submit" class="primary">' + esc(submit) + '</button>' : '') + '</div>'
+    const closeIcon='<button type="button" class="modalClose" data-act="close" aria-label="Schließen" title="Schließen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>'
+    const heading='<div class="modalHeading"><h2>'+esc(title)+'</h2>'+closeIcon+'</div>'
+    $('#form').innerHTML = heading + html + '<div id="error" role="alert"></div><div class="actions">' + btn('close', submit ? 'Abbrechen' : 'Schließen') + (submit ? '<button type="submit" class="'+(destructive?'danger':'primary')+'">' + esc(submit) + '</button>' : '') + '</div>'
     if (!dialog.open) dialog.showModal()
     dialog.scrollTop = 0
 }
@@ -475,7 +477,7 @@ async function preview(op, items, value = '') {
         }catch(e){ok=false;lines.push('Aktualisierung fehlgeschlagen. '+e.message)}
         if(!ok&&data.ok)title='Änderung angenommen, Kontrolle unvollständig'
         outcome(ok,(demo?'Simulation · ':'')+title,lines)
-    })
+    }, op==='delete'||op==='release')
 }
 async function renderLeases(group, panel){
     const hits=group.filter(x=>reserved(x)||boxes[x.b].dhcp===true)
@@ -556,7 +558,7 @@ async function action(a, i) {
         return
     }
     if(a==='forget'){
-        modal('Zugang löschen','<p>Gespeicherten Zugang für '+esc(b.name)+' entfernen und Box sperren? Separate HA-App-Zugänge bleiben bestehen.</p>','Zugang löschen',()=>reload(a,{host:b.host}))
+        modal('Zugang löschen','<p>Gespeicherten Zugang für '+esc(b.name)+' entfernen und Box sperren? Separate HA-App-Zugänge bleiben bestehen.</p>','Zugang löschen',()=>reload(a,{host:b.host}),true)
         return
     }
     if (a === 'lock') return reload(a, {
@@ -565,7 +567,7 @@ async function action(a, i) {
     if (a === 'remove') {
         modal('Box entfernen', '<p>' + esc(b.name) + ' aus der Verwaltung entfernen? Die FRITZ!Box bleibt unverändert.</p>', 'Entfernen', () => reload(a, {
             host: b.host
-        }));
+        }),true);
         return
     }
     if (a === 'edit' || a === 'dhcp') {
