@@ -1,3 +1,9 @@
+## 0.12.0
+
+- Die Boxübersicht zeigt Namensabweichungen, MAC- und IP-Konflikte als gemeinsamen Status über dem Namensabgleich.
+- Das Info-Symbol neben dem Stift öffnet die Boxdetails.
+- „Sicherungen anzeigen“ öffnet pro Box eine nach Datum sortierte Tabelle mit Download und Löschbestätigung je Datei und Speicherziel.
+
 ## 0.11.1
 
 - Die Navigation bleibt unten sichtbar. In Home Assistant lautet die Reihenfolge Boxen, Netzwerk, Sicherungen und Mesh.

@@ -14,7 +14,7 @@ Vor dem Update von 0.9.0 die bisherigen App-Optionen vertraulich sichern. Bei ma
 2. Speicherort, Intervall, Anzahl und maximales Alter einstellen, speichern und die App neu starten. Die App zeigt diese Werte nur an. Standard sind privater Speicher, 24 Stunden Intervall, zehn Dateien pro Box und 24 Stunden maximales Alter.
 3. An der Box den Zugriff für Anwendungen über TR-064 erlauben. Einen Benutzer mit Konfigurationsrechten verwenden. Für die Automatik den Box-Zugang in HIF!E speichern. Die gesonderten Zugänge des Namensabgleichs werden dafür nicht verwendet.
 4. Über **… → Sicherung aktivieren** den SHA-256-Fingerabdruck des TR-064-Zertifikats prüfen. Dazu im vertrauenswürdigen Heimnetz beim Aufruf von `https://BOX-IP:49443/tr64desc.xml` das Zertifikat im Browser ansehen und vergleichen. Bei Abweichungen abbrechen. Die erste erfolgreiche Sicherung aktiviert den Zeitplan. Bei einem Zertifikatswechsel unter **Sicherungen → Zertifikat prüfen** erneut vergleichen.
-5. Unter **Sicherungen** die Datei herunterladen und unabhängig aufbewahren. Die Wiederherstellung erfolgt in FRITZ!OS über **System → Sicherung**. Ein Konfigurationsexport enthält kein vollständiges Abbild von NAS-Inhalten oder separaten Telefoniedaten.
+5. Unter **Sicherungen → Sicherungen anzeigen** die Datei am gewünschten Speicherziel herunterladen und unabhängig aufbewahren. Die Wiederherstellung erfolgt in FRITZ!OS über **System → Sicherung**. Ein Konfigurationsexport enthält kein vollständiges Abbild von NAS-Inhalten oder separaten Telefoniedaten.
 
 **Speicher und Aufbewahrung.** `private` verwendet `/data/backups`, `share` verwendet `/share/HIFE/Backups`. Für die zweite Option erhält die App mit diesem Update Schreibzugriff auf den HA-Freigabeordner, auch wenn der private Speicher ausgewählt ist. Den Zugriff auf Freigaben und App-Backups beschränken. Beim Wechsel bleiben Dateien am bisherigen Ort, zum Anzeigen wieder zurückwechseln. Die Aufbewahrung gilt je Box und Speicherort auch für manuelle Exporte. Vor Entfernen einer Box benötigte Dateien herunterladen.
 
@@ -36,7 +36,7 @@ Die Anzahl gilt je Box und Ziel. Standard sind 10 Dateien am ersten Ziel und 30 
 
 ## Profile und DHCP
 
-Die Boxübersicht zeigt rechts die Aktionen. Der Stift öffnet den Zugang, der Papierkorb entfernt eine Box nach Bestätigung aus der App. Das Drei-Punkte-Menü enthält verfügbare Aktionen zum Sperren und Löschen des Zugangs. Ein grauer Punkt kann auch eine gesperrte Box bedeuten. Unter „Details“ stehen weitere Angaben.
+Die Boxübersicht zeigt rechts die Aktionen. Der Stift öffnet den Zugang, der Papierkorb entfernt eine Box nach Bestätigung aus der App. Das Drei-Punkte-Menü enthält verfügbare Aktionen zum Sperren und Löschen des Zugangs. Ein grauer Punkt kann auch eine gesperrte Box bedeuten. Das Info-Symbol neben dem Stift öffnet die Boxdetails. Über dem Namensabgleich steht der Status für Namensabweichungen, MAC- und IP-Konflikte. Bei unvollständigen Daten bleibt die Erfolgsmeldung aus.
 
 Bei mehreren DHCP-Servern zuerst die Box wählen. Der Dialog zeigt die zuständige Box. Zusammengefasste Repeater behalten die Haupt-MAC und Profil-ID jeder Box. Beim Entfernen eines Repeaters gelten die Schutzprüfungen für jedes einzelne Profil.
 
