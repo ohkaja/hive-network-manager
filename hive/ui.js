@@ -1,12 +1,67 @@
 const $ = s => document.querySelector(s),
     esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';')
 const pages = ['FRITZ!Box-Verwaltung', 'Netzwerkverwaltung']
-const icons = ['M3 13h18v7H3z M6 16h1m3 0h1m6-3V8m-4-2q4-4 8 0m-6 3q2-2 4 0', 'M9 3h6v5H9z M3 16h6v5H3z M15 16h6v5h-6z M12 8v4H6v4m6-4h6v4']
 pages.push('Netzwerkübersicht','Sicherungen')
-icons.push('M9 2h6v5H9z M12 7v4H4v5m8-5h8v5m-8-5v5M1 16h6v5H1z M9 16h6v5H9z M17 16h6v5h-6z')
-icons.push('M4 3h13l4 4v14H3V3h1M7 3v6h10V3M7 21v-8h10v8M14 5v2')
 let assistant=false,maps={},view='',zoom=90,folded=new Set(),mapFilter='all',expanded=false
-const icon = i => '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="' + icons[i] + '"/></svg>'
+// Material Design Icons 7.4.47, Pictogrammers (MDI-LICENSE.txt)
+const paths = {
+  "router-wireless": "M20.2,5.9L21,5.1C19.6,3.7 17.8,3 16,3C14.2,3 12.4,3.7 11,5.1L11.8,5.9C13,4.8 14.5,4.2 16,4.2C17.5,4.2 19,4.8 20.2,5.9M19.3,6.7C18.4,5.8 17.2,5.3 16,5.3C14.8,5.3 13.6,5.8 12.7,6.7L13.5,7.5C14.2,6.8 15.1,6.5 16,6.5C16.9,6.5 17.8,6.8 18.5,7.5L19.3,6.7M19,13H17V9H15V13H5A2,2 0 0,0 3,15V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V15A2,2 0 0,0 19,13M8,18H6V16H8V18M11.5,18H9.5V16H11.5V18M15,18H13V16H15V18Z",
+  "devices": "M3 6H21V4H3C1.9 4 1 4.9 1 6V18C1 19.1 1.9 20 3 20H7V18H3V6M13 12H9V13.78C8.39 14.33 8 15.11 8 16C8 16.89 8.39 17.67 9 18.22V20H13V18.22C13.61 17.67 14 16.88 14 16S13.61 14.33 13 13.78V12M11 17.5C10.17 17.5 9.5 16.83 9.5 16S10.17 14.5 11 14.5 12.5 15.17 12.5 16 11.83 17.5 11 17.5M22 8H16C15.5 8 15 8.5 15 9V19C15 19.5 15.5 20 16 20H22C22.5 20 23 19.5 23 19V9C23 8.5 22.5 8 22 8M21 18H17V10H21V18Z",
+  "lan": "M10,2C8.89,2 8,2.89 8,4V7C8,8.11 8.89,9 10,9H11V11H2V13H6V15H5C3.89,15 3,15.89 3,17V20C3,21.11 3.89,22 5,22H9C10.11,22 11,21.11 11,20V17C11,15.89 10.11,15 9,15H8V13H16V15H15C13.89,15 13,15.89 13,17V20C13,21.11 13.89,22 15,22H19C20.11,22 21,21.11 21,20V17C21,15.89 20.11,15 19,15H18V13H22V11H13V9H14C15.11,9 16,8.11 16,7V4C16,2.89 15.11,2 14,2H10M10,4H14V7H10V4M5,17H9V20H5V17M15,17H19V20H15V17Z",
+  "backup-restore": "M12,3A9,9 0 0,0 3,12H0L4,16L8,12H5A7,7 0 0,1 12,5A7,7 0 0,1 19,12A7,7 0 0,1 12,19C10.5,19 9.09,18.5 7.94,17.7L6.5,19.14C8.04,20.3 9.94,21 12,21A9,9 0 0,0 21,12A9,9 0 0,0 12,3M14,12A2,2 0 0,0 12,10A2,2 0 0,0 10,12A2,2 0 0,0 12,14A2,2 0 0,0 14,12Z",
+  "shield-check-outline": "M21,11C21,16.55 17.16,21.74 12,23C6.84,21.74 3,16.55 3,11V5L12,1L21,5V11M12,21C15.75,20 19,15.54 19,11.22V6.3L12,3.18L5,6.3V11.22C5,15.54 8.25,20 12,21M10,17L6,13L7.41,11.59L10,14.17L16.59,7.58L18,9",
+  "cellphone": "M17,19H7V5H17M17,1H7C5.89,1 5,1.89 5,3V21A2,2 0 0,0 7,23H17A2,2 0 0,0 19,21V3C19,1.89 18.1,1 17,1Z",
+  "home-assistant": "M21.8,13H20V21H13V17.67L15.79,14.88L16.5,15C17.66,15 18.6,14.06 18.6,12.9C18.6,11.74 17.66,10.8 16.5,10.8A2.1,2.1 0 0,0 14.4,12.9L14.5,13.61L13,15.13V9.65C13.66,9.29 14.1,8.6 14.1,7.8A2.1,2.1 0 0,0 12,5.7A2.1,2.1 0 0,0 9.9,7.8C9.9,8.6 10.34,9.29 11,9.65V15.13L9.5,13.61L9.6,12.9A2.1,2.1 0 0,0 7.5,10.8A2.1,2.1 0 0,0 5.4,12.9A2.1,2.1 0 0,0 7.5,15L8.21,14.88L11,17.67V21H4V13H2.25C1.83,13 1.42,13 1.42,12.79C1.43,12.57 1.85,12.15 2.28,11.72L11,3C11.33,2.67 11.67,2.33 12,2.33C12.33,2.33 12.67,2.67 13,3L17,7V6H19V9L21.78,11.78C22.18,12.18 22.59,12.59 22.6,12.8C22.6,13 22.2,13 21.8,13M7.5,12A0.9,0.9 0 0,1 8.4,12.9A0.9,0.9 0 0,1 7.5,13.8A0.9,0.9 0 0,1 6.6,12.9A0.9,0.9 0 0,1 7.5,12M16.5,12C17,12 17.4,12.4 17.4,12.9C17.4,13.4 17,13.8 16.5,13.8A0.9,0.9 0 0,1 15.6,12.9A0.9,0.9 0 0,1 16.5,12M12,6.9C12.5,6.9 12.9,7.3 12.9,7.8C12.9,8.3 12.5,8.7 12,8.7C11.5,8.7 11.1,8.3 11.1,7.8C11.1,7.3 11.5,6.9 12,6.9Z",
+  "desktop-tower-monitor": "M22,18H17A1,1 0 0,1 16,17V7A1,1 0 0,1 17,6H22A1,1 0 0,1 23,7V17A1,1 0 0,1 22,18M22,8H17V9H22V8M22,10H17V11H22V10M9,15V17H10V18H5V17H6V15H2A1,1 0 0,1 1,14V7A1,1 0 0,1 2,6H13A1,1 0 0,1 14,7V14A1,1 0 0,1 13,15H9M12,8H3V13H12V8Z",
+  "access-point": "M4.93,4.93C3.12,6.74 2,9.24 2,12C2,14.76 3.12,17.26 4.93,19.07L6.34,17.66C4.89,16.22 4,14.22 4,12C4,9.79 4.89,7.78 6.34,6.34L4.93,4.93M19.07,4.93L17.66,6.34C19.11,7.78 20,9.79 20,12C20,14.22 19.11,16.22 17.66,17.66L19.07,19.07C20.88,17.26 22,14.76 22,12C22,9.24 20.88,6.74 19.07,4.93M7.76,7.76C6.67,8.85 6,10.35 6,12C6,13.65 6.67,15.15 7.76,16.24L9.17,14.83C8.45,14.11 8,13.11 8,12C8,10.89 8.45,9.89 9.17,9.17L7.76,7.76M16.24,7.76L14.83,9.17C15.55,9.89 16,10.89 16,12C16,13.11 15.55,14.11 14.83,14.83L16.24,16.24C17.33,15.15 18,13.65 18,12C18,10.35 17.33,8.85 16.24,7.76M12,10A2,2 0 0,0 10,12A2,2 0 0,0 12,14A2,2 0 0,0 14,12A2,2 0 0,0 12,10Z",
+  "printer-3d": "M19,6A1,1 0 0,0 20,5A1,1 0 0,0 19,4A1,1 0 0,0 18,5A1,1 0 0,0 19,6M19,2A3,3 0 0,1 22,5V11H18V7H6V11H2V5A3,3 0 0,1 5,2H19M18,18.25C18,18.63 17.79,18.96 17.47,19.13L12.57,21.82C12.4,21.94 12.21,22 12,22C11.79,22 11.59,21.94 11.43,21.82L6.53,19.13C6.21,18.96 6,18.63 6,18.25V13C6,12.62 6.21,12.29 6.53,12.12L11.43,9.68C11.59,9.56 11.79,9.5 12,9.5C12.21,9.5 12.4,9.56 12.57,9.68L17.47,12.12C17.79,12.29 18,12.62 18,13V18.25M12,11.65L9.04,13L12,14.6L14.96,13L12,11.65M8,17.66L11,19.29V16.33L8,14.71V17.66M16,17.66V14.71L13,16.33V19.29L16,17.66Z",
+  "lightbulb-outline": "M12,2A7,7 0 0,1 19,9C19,11.38 17.81,13.47 16,14.74V17A1,1 0 0,1 15,18H9A1,1 0 0,1 8,17V14.74C6.19,13.47 5,11.38 5,9A7,7 0 0,1 12,2M9,21V20H15V21A1,1 0 0,1 14,22H10A1,1 0 0,1 9,21M12,4A5,5 0 0,0 7,9C7,11.05 8.23,12.81 10,13.58V16H14V13.58C15.77,12.81 17,11.05 17,9A5,5 0 0,0 12,4Z",
+  "harddisk": "M6,2H18A2,2 0 0,1 20,4V20A2,2 0 0,1 18,22H6A2,2 0 0,1 4,20V4A2,2 0 0,1 6,2M12,4A6,6 0 0,0 6,10C6,13.31 8.69,16 12.1,16L11.22,13.77C10.95,13.29 11.11,12.68 11.59,12.4L12.45,11.9C12.93,11.63 13.54,11.79 13.82,12.27L15.74,14.69C17.12,13.59 18,11.9 18,10A6,6 0 0,0 12,4M12,9A1,1 0 0,1 13,10A1,1 0 0,1 12,11A1,1 0 0,1 11,10A1,1 0 0,1 12,9M7,18A1,1 0 0,0 6,19A1,1 0 0,0 7,20A1,1 0 0,0 8,19A1,1 0 0,0 7,18M12.09,13.27L14.58,19.58L17.17,18.08L12.95,12.77L12.09,13.27Z",
+  "weather-night": "M17.75,4.09L15.22,6.03L16.13,9.09L13.5,7.28L10.87,9.09L11.78,6.03L9.25,4.09L12.44,4L13.5,1L14.56,4L17.75,4.09M21.25,11L19.61,12.25L20.2,14.23L18.5,13.06L16.8,14.23L17.39,12.25L15.75,11L17.81,10.95L18.5,9L19.19,10.95L21.25,11M18.97,15.95C19.8,15.87 20.69,17.05 20.16,17.8C19.84,18.25 19.5,18.67 19.08,19.07C15.17,23 8.84,23 4.94,19.07C1.03,15.17 1.03,8.83 4.94,4.93C5.34,4.53 5.76,4.17 6.21,3.85C6.96,3.32 8.14,4.21 8.06,5.04C7.79,7.9 8.75,10.87 10.95,13.06C13.14,15.26 16.1,16.22 18.97,15.95M17.33,17.97C14.5,17.81 11.7,16.64 9.53,14.5C7.36,12.31 6.2,9.5 6.04,6.68C3.23,9.82 3.34,14.64 6.35,17.66C9.37,20.67 14.19,20.78 17.33,17.97Z",
+  "white-balance-sunny": "M3.55 19.09L4.96 20.5L6.76 18.71L5.34 17.29M12 6C8.69 6 6 8.69 6 12S8.69 18 12 18 18 15.31 18 12C18 8.68 15.31 6 12 6M20 13H23V11H20M17.24 18.71L19.04 20.5L20.45 19.09L18.66 17.29M20.45 5L19.04 3.6L17.24 5.39L18.66 6.81M13 1H11V4H13M6.76 5.39L4.96 3.6L3.55 5L5.34 6.81L6.76 5.39M1 13H4V11H1M13 20H11V23H13",
+  "theme-light-dark": "M7.5,2C5.71,3.15 4.5,5.18 4.5,7.5C4.5,9.82 5.71,11.85 7.53,13C4.46,13 2,10.54 2,7.5A5.5,5.5 0 0,1 7.5,2M19.07,3.5L20.5,4.93L4.93,20.5L3.5,19.07L19.07,3.5M12.89,5.93L11.41,5L9.97,6L10.39,4.3L9,3.24L10.75,3.12L11.33,1.47L12,3.1L13.73,3.13L12.38,4.26L12.89,5.93M9.59,9.54L8.43,8.81L7.31,9.59L7.65,8.27L6.56,7.44L7.92,7.35L8.37,6.06L8.88,7.33L10.24,7.36L9.19,8.23L9.59,9.54M19,13.5A5.5,5.5 0 0,1 13.5,19C12.28,19 11.15,18.6 10.24,17.93L17.93,10.24C18.6,11.15 19,12.28 19,13.5M14.6,20.08L17.37,18.93L17.13,22.28L14.6,20.08M18.93,17.38L20.08,14.61L22.28,17.15L18.93,17.38M20.08,12.42L18.94,9.64L22.28,9.88L20.08,12.42M9.63,18.93L12.4,20.08L9.87,22.27L9.63,18.93Z",
+  "chevron-right": "M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z",
+  "nas": "M4,5C2.89,5 2,5.89 2,7V17C2,18.11 2.89,19 4,19H20C21.11,19 22,18.11 22,17V7C22,5.89 21.11,5 20,5H4M4.5,7A1,1 0 0,1 5.5,8A1,1 0 0,1 4.5,9A1,1 0 0,1 3.5,8A1,1 0 0,1 4.5,7M7,7H20V17H7V7M8,8V16H11V8H8M12,8V16H15V8H12M16,8V16H19V8H16M9,9H10V10H9V9M13,9H14V10H13V9M17,9H18V10H17V9Z",
+  "power-socket-eu": "M7.5,10.5A1.5,1.5 0 0,1 9,12A1.5,1.5 0 0,1 7.5,13.5C6.66,13.5 6,12.83 6,12A1.5,1.5 0 0,1 7.5,10.5M16.5,10.5A1.5,1.5 0 0,1 18,12A1.5,1.5 0 0,1 16.5,13.5A1.5,1.5 0 0,1 15,12A1.5,1.5 0 0,1 16.5,10.5M4.22,2H19.78C21,2 22,3 22,4.22V19.78A2.22,2.22 0 0,1 19.78,22H4.22C3,22 2,21 2,19.78V4.22A2.22,2.22 0 0,1 4.22,2M12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20A8,8 0 0,0 20,12A8,8 0 0,0 12,4Z",
+  "television": "M21,17H3V5H21M21,3H3A2,2 0 0,0 1,5V17A2,2 0 0,0 3,19H8V21H16V19H21A2,2 0 0,0 23,17V5A2,2 0 0,0 21,3Z",
+  "video-wireless-outline": "M15,12V20H5V12H15M16,10H4A1,1 0 0,0 3,11V21A1,1 0 0,0 4,22H16A1,1 0 0,0 17,21V17.5L21,21.5V10.5L17,14.5V11A1,1 0 0,0 16,10M3,3.86L4.4,5.24C7.5,2.19 12.5,2.19 15.6,5.24L17,3.86C13.14,0.05 6.87,0.05 3,3.86M5.8,6.63L7.2,8C8.75,6.5 11.25,6.5 12.8,8L14.2,6.63C11.88,4.34 8.12,4.34 5.8,6.63Z"
+}
+const glyph = key => '<svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="'+paths[key]+'"/></svg>'
+const icon = i => glyph(['router-wireless','devices','lan','backup-restore'][i])
+const disc = key => '<span class="disc">'+glyph(key)+'</span>'
+function deviceIcon(label){
+    const rules=[[/rpt-|repeater/i,'access-point'],[/fritz!box|hive-(dsl|mst)/i,'router-wireless'],[/home.?assistant/i,'home-assistant'],[/octoprint/i,'printer-3d'],[/iphone|android|pixel|galaxy/i,'cellphone'],[/desktop|laptop|notebook/i,'desktop-tower-monitor'],[/licht|lampe|led/i,'lightbulb-outline'],[/steckdose|shellyplug/i,'power-socket-eu'],[/cam-|kamera/i,'video-wireless-outline'],[/firetv|^tv-/i,'television']]
+    return rules.find(([pattern])=>pattern.test(label))?.[1]||'devices'
+}
+const themeKey='hife.theme.v1'
+let themeMode='auto'
+try{const saved=localStorage.getItem(themeKey);if(['light','dark'].includes(saved))themeMode=saved}catch{}
+function paintTheme(){
+    const root=document.documentElement
+    let dark=window.matchMedia('(prefers-color-scheme: dark)').matches
+    try{
+        const ha=window.parent.document.querySelector('home-assistant')
+        if(typeof ha?.hass?.themes?.darkMode==='boolean')dark=ha.hass.themes.darkMode
+        root.classList.toggle('embedded',!!ha && window.parent!==window)
+    }catch{}
+    const value=themeMode==='auto'?(dark?'dark':'light'):themeMode
+    if(root.dataset.theme===value && root.dataset.mode===themeMode && root.dataset.system===String(dark))return
+    root.dataset.theme=value
+    root.dataset.mode=themeMode
+    root.dataset.system=String(dark)
+    const next=themeMode==='auto'?(dark?'light':'dark'):themeMode==='dark'?(dark?'light':'auto'):(dark?'auto':'dark')
+    const labels={auto:'Automatisch',dark:'Dunkel',light:'Hell'}
+    const button=$('#theme')
+    button.title='Darstellung · '+labels[themeMode]+' → '+labels[next]
+    button.setAttribute('aria-label',button.title)
+    button.dataset.next=next
+    button.innerHTML=glyph({auto:'theme-light-dark',light:'white-balance-sunny',dark:'weather-night'}[next])
+}
+if(typeof window!=='undefined'){
+    paintTheme()
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',paintTheme)
+    setInterval(()=>{if(!document.hidden && themeMode==='auto')paintTheme()},3000)
+}
 const btn = (a, t, i = '', cl = '') => '<button type="button" class="' + cl + '" data-act="' + a + '" data-id="' + i + '">' + esc(t) + '</button>'
 const pill = (v, c = '') => '<span class="pill ' + c + '">' + esc(v) + '</span>'
 const name = r => r.friendly_name || r.name || '—',
@@ -28,8 +83,8 @@ function confirmBackup(){
  try{return localStorage.getItem(pref)!=='off'}catch{return true}
 }
 const protectedDevice=r=>/fritz!|(?:^|[- ])rpt[-_ ]?[0-9]+|repeater/i.test(r.name+' '+r.friendly_name)||boxes.some(b=>b.mac===r.mac.toUpperCase())
-const filters=['','on','off','diff','ip','mac','dhcp']
-const labels=['Alle','Aktiv','Inaktiv','Namensabweichungen','IP-Konflikte','MAC-Konflikte','DHCP-Reservierungen']
+const filters=['','on','off','diff','ip','mac','dhcp','vpn']
+const labels=['Alle','Aktiv','Inaktiv','Namen','IP-Konflikte','MAC-Konflikte','DHCP','VPN']
 const managed=r=>boxes.some(b=>b.mac===r.mac.toUpperCase()||b.host===r.ip)
 const deleteButton=r=>settings.read_only||managed(r)||r.vpn?'':btn('delete','Löschen',r.i,'danger')
 let acknowledge=false, closeTimer
@@ -310,7 +365,7 @@ function backupBadge(b){
     if(!x)return ''
     const paused=x.auto&&(b.locked||!backupConfig.ready)
     const label=x.error?'Sicherung fehlgeschlagen':paused?'Sicherung pausiert':x.auto?'Automatische Sicherung aktiv':'Automatische Sicherung aus'
-    return '<span class="pill archive '+(x.error?'failed':x.auto&&!paused?'enabled':'idle')+'" title="'+label+'" role="img" aria-label="'+label+'">'+icon(3)+'</span>'
+    return '<span class="pill archive '+(x.error?'failed':x.auto&&!paused?'enabled':'idle')+'" title="'+label+'" role="img" aria-label="'+label+'">'+glyph('shield-check-outline')+'</span>'
 }
 function backupOptions(){
     const c=backupConfig
@@ -319,13 +374,18 @@ function backupOptions(){
         ['Maximales Alter',c.age+' Stunden'],['Kennwort',c.ready?'Eingerichtet':'Fehlt oder zu kurz']])+
         '<small>Änderungen unter Einstellungen → Apps → HIF!E Manager → Konfiguration → Backupeinstellungen. App danach neu starten.</small></article>'
 }
+const usage = files => {
+    const bytes=(files||[]).reduce((sum,file)=>sum+Number(file.size||0),0)
+    return bytes<1048576?Math.ceil(bytes/1024)+' KiB':(bytes/1048576).toLocaleString('de-DE',{maximumFractionDigits:2})+' MiB'
+}
 function backupView(){
     downloads=[]
     return '<div class="bar"><h1>Sicherungen</h1>'+btn('backup_all','Alle sichern','','primary')+'</div>'+
+        '<div class="card storage">'+disc('harddisk')+'<div><h3>'+esc(backupConfig.path)+'</h3><small>'+usage(boxes.flatMap(b=>b.backup?.files||[]))+' · '+boxes.filter(b=>b.backup?.auto).length+' von '+boxes.length+' Boxen für Automatik ausgewählt</small></div></div>'+
         '<p>Für die erste Sicherung jeder Box das Zertifikat einzeln bestätigen. Beim Überschreiten des Limits entfällt jeweils die älteste Datei.</p>'+
         '<div class="grid routers">'+boxes.map((b,i)=>{
             const x=b.backup||{}
-            return '<article class="card archiveCard"><h2>'+esc(b.name)+' '+backupBadge(b)+'</h2><small>'+esc(b.host)+' · Automatik '+(x.auto?(b.locked||!backupConfig.ready?'pausiert':'aktiv'):'aus')+'</small>'+
+            return '<article class="card archiveCard"><h2>'+esc(b.name)+' '+backupBadge(b)+'</h2><small>'+esc(b.host)+' · '+usage(x.files)+' · Automatik '+(x.auto?(b.locked||!backupConfig.ready?'pausiert':'aktiv'):'aus')+'</small>'+
                 (x.error?'<div class="warn">'+esc(x.error)+'</div>':'')+
                 '<div class="line">'+btn('backup_now','Jetzt sichern',i,'primary')+btn('backup_toggle',x.auto?'Sicherung deaktivieren':'Sicherung aktivieren',i)+'</div>'+
                 (x.pinned?btn('backup_cert','Zertifikat prüfen',i):'')+
@@ -399,9 +459,9 @@ function boxCard(b,i){
         (extra?tool('more','Weitere Aktionen',i)+'<div class="boxMenu" id="more'+i+'" hidden>'+extra+'</div>':'')+'</div>'
     const info=online?facts([['Geräteprofile',String(b.rows.length)],['Reservierungen',String(b.rows.filter(reserved).length)],
         ...(b.dhcp&&b.pool?[['DHCP-Bereich',b.pool]]:[]),['DNS laut TR-064',b.servers||'Unbekannt'],['Mesh-Erkennung',b.mesh_source]]):''
-    return '<article class="card routerCard"><div class="routerTop"><span class="dot '+(online?'up':'down')+'" role="img" aria-label="'+status+'" title="'+status+'"></span>'+
+    return '<article class="card routerCard"><div class="routerTop">'+disc('router-wireless')+'<span class="dot '+(online?'up':'down')+'" role="img" aria-label="'+status+'" title="'+status+'"></span>'+
         '<h2>'+esc(b.name||b.host)+'</h2>'+actions+'</div><div class="boxTitle">'+badges(b)+backupBadge(b)+'</div>'+
-        '<div class="routerMeta"><span>'+esc(b.host)+'</span> · <span>'+esc(b.mac)+'</span> <span>'+esc([b.model,b.firmware].filter(Boolean).join(' '))+'</span></div>'+
+        '<div class="routerMeta"><span>'+esc(b.host)+'</span> · <span>'+esc(b.mac)+'</span><small>'+esc([b.model,b.firmware].filter(Boolean).join(' · FRITZ!OS '))+'</small></div>'+
         '<details class="boxDetails"><summary>Details</summary>'+info+
         (demo?'':'<small>'+(b.remembered?'Zugang gespeichert'+(b.paused?' · pausiert':b.shared?' · auch für Automationen':''):'Zugang nicht gespeichert')+'</small>')+
         (b.locked?'<p>'+esc(b.error||'Bitte anmelden.')+'</p>':'')+(b.warnings||[]).map(x=>'<div class="warn">'+esc(x)+'</div>').join('')+'</details></article>'
@@ -417,23 +477,28 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenus(true)})
 document.addEventListener('focusin',e=>{if(!e.target.closest('.boxTools'))closeMenus()})
 
 function render() {
-    $('nav').innerHTML = (assistant?pages:pages.slice(0,3)).map((t, i) => '<button data-act="page" data-id="' + i + '" class="' + (page === i ? 'on' : '') + '">' + icon(i) + t + '</button>').join('')
+    $('nav').innerHTML = (assistant?pages:pages.slice(0,3)).map((t, i) => '<button data-act="page" data-id="' + i + '" class="' + (page === i ? 'on' : '') + '">' + icon(i) + ['Boxen','Netzwerk','Mesh','Sicherungen'][i] + '</button>').join('')
     if(page===3){$('#content').innerHTML=backupView();return}
     const online = boxes.filter(b => !b.locked),
         dhcp = online.filter(b => b.dhcp === true)
-    const top = ['Boxen verbinden und Rollen automatisch ermitteln.', 'Gerätenamen vergleichen und DHCP-Reservierungen verwalten.', 'Verbindungen laut FRITZ!Box. Gestrichelte Linien markieren unsichere LAN-Pfade.'][page]
-    let s = '<div class="bar"><h1>' + pages[page] + '</h1>' + (page === 0 && !demo ? btn('add', '＋ Box hinzufügen', '', 'primary') : page === 1 && dhcp.length && !settings.read_only ? btn('new', '＋ Reservierung', '', 'primary') : '') + '</div><p>' + top + '</p>'
+    const top = [online.filter(b=>!b.error).length+' von '+boxes.length+' online',groups.length+' Geräte · '+groups.filter(g=>g.some(live)).length+' aktiv', 'Verbindungen laut FRITZ!Box. Gestrichelte Linien markieren unsichere LAN-Pfade.'][page]
+    let s = '<div class="bar"><h1>' + ['FRITZ!Boxen','Geräte','Mesh-Übersicht'][page] + '</h1>' + (page === 0 && !demo ? btn('add', '＋ Box hinzufügen', '', 'primary') : page === 1 && dhcp.length && !settings.read_only ? btn('new', '＋ Reservierung', '', 'primary') : '') + '</div><p>' + top + '</p>'
     if (online.length !== boxes.length && page) s += '<div class="warn">Nicht alle Boxen sind verbunden. Ergebnisse unvollständig.</div>'
     if(settings.read_only)s+='<div class="warn">Nur-Lese-Modus aktiv · Änderungen an FRITZ!Boxen sind gesperrt.</div>'
     if(page===2){showMap(s);return}
     if (page === 0) {
         if (!boxes.length) s += '<div class="card"><h2>Erste Box einrichten</h2><p>Lokale IPv4-Adresse und FRITZ!Box-Benutzer eingeben. Für die Rollenerkennung den Zugriff für Anwendungen über TR-064 aktivieren.</p>Ohne gespeicherten Zugang nach jedem Neustart erneut anmelden.</div>'
         s += '<div class="grid routers">'+boxes.map(boxCard).join('')+'</div>'
+        if(online.length){
+            const status=(id,key,title,desc)=>'<button class="statusRow" data-act="'+(id===4?'sync':'page')+'" data-id="'+id+'">'+disc(key)+'<span>'+esc(title)+'<small>'+esc(desc)+'</small></span>'+glyph('chevron-right')+'</button>'
+            s+='<h2>Netzwerkstatus</h2><article class="card overview">'+status(1,'devices',groups.filter(g=>g.some(live)).length+' Geräte aktiv',groups.filter(g=>!g.some(live)).length+' inaktive Profile')+
+            (assistant?status(4,'lan','Namensabgleich',$('#syncButton').title?.replace(/^Namensabgleich · /,'')||'Status und Protokoll')+status(3,'backup-restore','Sicherungen',backupConfig.path||'Speicher und Automatik'):'')+'</article>'
+        }
     } else {
-        if(page===1)s+='<div class="stats">'+labels.map((t,i)=>'<button data-act="stat" data-id="'+i+'"><b>0</b><small>'+t+'</small></button>').join('')+'</div>'
+        const stats='<div class="stats">'+labels.map((t,i)=>'<button data-act="stat" data-id="'+i+'"><b>0</b><small>'+t+'</small></button>').join('')+'</div>'
         if (page === 1 && !dhcp.length) s += '<div class="warn">Kein bestätigter DHCP-Server. TR-064 und Box-Anmeldung prüfen.</div>'
         if (page === 1 && dhcp.length > 1) s += '<div class="warn">Mehrere DHCP-Server aktiv. Prüfe, ob sie getrennte Netze versorgen.</div>'
-        s += '<div class="tools">'+(page===1?'<select id="boxFilter" aria-label="Box filtern"><option value="">Alle Boxen ('+online.length+')</option>'+boxes.map((b,i)=>b.locked?'':'<option value="'+i+'">'+esc(b.name)+'</option>').join('')+'</select>':'')+'<input type="search" id="search" placeholder="Name, IP oder MAC suchen" value="' + esc(term) + '">' + '</div><div id="list"></div>'
+        s += '<div class="tools">'+(page===1?'<select id="boxFilter" aria-label="Box filtern"><option value="">Alle Boxen ('+online.length+')</option>'+boxes.map((b,i)=>b.locked?'':'<option value="'+i+'">'+esc(b.name)+'</option>').join('')+'</select>':'')+'<input type="search" id="search" placeholder="Name, IP oder MAC suchen" value="' + esc(term) + '">' + '</div>'+stats+'<div id="list"></div>'
     }
     $('#content').innerHTML = s
     if (page) {
@@ -460,7 +525,7 @@ function list() {
         const labelTrash='Geräteprofil auf allen Boxen löschen'
         const remove=trash&&!settings.read_only?'<button type="button" class="trash" data-act="delete" data-id="'+r.i+'" title="'+labelTrash+'" aria-label="'+labelTrash+'"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg></button>':''
         body.push('<tr tabindex="0" data-id="'+r.i+'" data-act="'+act+'" class="'+(on?'online':'offline')+'">'+
-            cells.map((v,j)=>'<td data-label="'+esc(head[j])+'">'+(j===0?'<strong class="mobileName">'+deviceLabel(r,lease,vpn)+'</strong>':'')+v+'</td>').join('')+'<td class="state">'+status+'</td>'+'<td class="bin">'+remove+'</td>'+'</tr>')
+            cells.map((v,j)=>'<td data-label="'+esc(head[j])+'">'+(j===0?disc(deviceIcon(name(r)))+'<strong class="mobileName">'+deviceLabel(r,lease,vpn)+'</strong>':'')+v+'</td>').join('')+'<td class="state">'+status+'</td>'+'<td class="bin">'+remove+'</td>'+'</tr>')
     }
     if (page===1) {
         head=['IP / MAC',...boxes.map(b=>b.name),'Status','']
@@ -472,6 +537,7 @@ function list() {
             const r=g[0], on=visible.some(live)
             const flags=new Set(['',on?'on':'off'])
             for(const [x,,,kind] of issues)if(g.includes(x))flags.add(kind)
+            if(g.some(x=>x.vpn))flags.add("vpn")
             if(g.some(reserved))flags.add("dhcp")
             filters.forEach((f,i)=>{if(flags.has(f))counts[i]++})
             if(!flags.has(filter))continue
@@ -482,6 +548,7 @@ function list() {
         document.querySelectorAll('.stats button').forEach((el,i)=>{
             el.setAttribute('aria-pressed',String(filter===filters[i]))
             el.querySelector('b').textContent=counts[i]
+            el.hidden=['ip','mac','diff','vpn'].includes(filters[i]) && !counts[i] && filter!==filters[i]
         })
     }
     $('#list').className='network'
@@ -634,6 +701,7 @@ async function action(a, i) {
         })
         return
     }
+    if(a==='theme'){themeMode=$('#theme').dataset.next;try{localStorage.setItem(themeKey,themeMode)}catch{}paintTheme();return}
     if(a==='stat'){filter=filters[i];list();return}
 
     let b = boxes[i],
@@ -696,7 +764,7 @@ async function action(a, i) {
         const naming=locked?caption+g.map(tile).join('')+'<p>Namensänderung gesperrt.</p>':
             '<h3>Welchen Namen übernehmen?</h3>'+names+'<label class="choice"><input type="radio" name="source" value="manual">Eigener Name</label>'+field('Neuer Name','value',name(g[0]))+'<h3>Auf diesen Boxen ändern</h3>'+targets
         const tabs='<div class="deviceTabs">'+btn('naming','Benamung')+btn('leases','DHCP')+'</div>'
-        modal(name(r),tabs+'<fieldset id="naming"><small>'+esc(r.ip||'Ohne IP')+' · '+esc(r.mac)+'</small>'+naming+'</fieldset><fieldset id="leases" hidden></fieldset>',locked?null:'Vorschau',f=>{
+        modal(name(r),'<small>'+esc(r.ip||'Ohne IP')+' · '+esc(r.mac)+'</small>'+tabs+'<fieldset id="naming">'+naming+'</fieldset><fieldset id="leases" hidden></fieldset>',locked?null:'Vorschau',f=>{
             if($('#naming').disabled)return
             const selected=f.getAll('target').map(v=>rows[Number(v)])
             if(!selected.length)throw Error('Mindestens eine Zielbox auswählen.')
@@ -870,11 +938,10 @@ function draw(){
     function branch(k){
         if(!shown.has(k))return ''
         const n=m.nodes[k],e=n.edge, kids=n.children.filter(v=>shown.has(v)), closed=folded.has(k)&&!focused
-        const shape=n.model==='Switch'?'M2 7h20v10H2zM5 11h2m2 0h2m2 0h2m2 0h2':n.badges.length?icons[0]:e?.kind==='WLAN'?'M2 8q10-9 20 0M5 12q7-6 14 0M8 16q4-3 8 0M12 20v1':'M3 4h18v13H3zM12 17v4m-5 0h10'
         const tags=n.badges.map(v=>pill(v,'green')).join('')+(!n.active?pill('Inaktiv'):'')+(alerts(n).length?pill('Prüfen','amber'):'')
         return '<li class="'+(e?.uncertain?'uncertain':'')+'"><div class="branch">'+
         (e?'<span class="edge">'+esc(edgeLabel(e))+'</span>':'')+
-        '<div class="node '+(hits.has(k)?'':'context')+'"><button data-act="map-node" data-id="'+k+'"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8"><path d="'+shape+'"/></svg><span>'+esc(n.name)+'<small>'+esc(n.ip||n.model||'Keine IP')+'</small>'+tags+'</span></button>'+
+        '<div class="node '+(hits.has(k)?'':'context')+'"><button data-act="map-node" data-id="'+k+'">'+disc(n.model==='Switch'?'lan':n.badges.length?'router-wireless':deviceIcon(n.name))+'<span>'+esc(n.name)+'<small>'+esc(n.ip||n.model||'Keine IP')+'</small>'+tags+'</span></button>'+
         (kids.length&&!focused?btn('map-toggle',(closed?'＋ ':'− ')+kids.length,k,'toggle'):'')+'</div></div>'+
         (kids.length&&!closed?'<ul>'+kids.map(branch).join('')+'</ul>':'')+'</li>'
     }

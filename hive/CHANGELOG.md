@@ -1,3 +1,11 @@
+## 0.10.0
+
+- Neue Oberfläche im Home-Assistant-Stil mit Boxen, Netzwerk, Mesh und Sicherungen. Die Startseite zeigt den Netzwerkstatus mit direkten Links.
+- Helle und dunkle Darstellung. Automatik folgt dem HA-Modus, wenn verfügbar, sonst dem System. Manuelle Auswahl gilt pro Browser.
+- Kompakte Geräteliste mit Symbolen und VPN-Filter. Konfliktfilter erscheinen bei Treffern. Geräteaktionen bleiben in der Detailansicht verfügbar.
+- Dialoge öffnen sich auf dem Smartphone von unten. Die Mesh-Ansicht ordnet Verbindungen auf schmalen Bildschirmen untereinander an.
+- Speicherbedarf der gelisteten Exporte je Box und insgesamt am ausgewählten Sicherungsziel.
+
 ## 0.9.3
 
 - Der Export verwendet den von der FRITZ!Box gemeldeten separaten Downloadport. Ziel-IP, HTTPS und die Prüfung des TR-064-Zertifikats bleiben verbindlich.
