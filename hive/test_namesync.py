@@ -92,6 +92,17 @@ class SyncTests(unittest.TestCase):
         self.assertEqual(self.job(mode="preview",max_changes=99)["limit"],10)
         self.assertTrue(self.job(max_changes=True)["error"])
 
+    def test_automation_status_reference(self):
+        result = self.job(mode="preview", automation="automation.hife_sync")
+        self.assertEqual(result["automation"], "automation.hife_sync")
+        self.assertFalse(result["error"])
+        self.assertNotIn("automation", self.job(mode="preview"))
+        self.assertNotIn("automation", self.job(mode="preview", automation=""))
+        with patch.object(main, "connect") as conn:
+            for invalid in ("switch.desk", "automation.x/other", True):
+                self.assertTrue(self.job(automation=invalid)["error"])
+            conn.assert_not_called()
+
     def test_preview(self):
         before = deepcopy(simulation.db)
         r = self.job(mode="preview")

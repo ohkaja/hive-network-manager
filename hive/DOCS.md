@@ -12,13 +12,22 @@ Die sechs Filter unter Netzwerkverwaltung ersetzen Informationen. Zeile anklicke
 
 Unter DHCP hebt „Reservierung aufheben“ im Bearbeitungsdialog oder der Papierkorb nur die Reservierung der betreffenden Box auf.
 
-## Namensabgleich ab 0.7.0
+## Namensabgleich in der Kopfzeile
+
+Die beiden Pfeile öffnen „Status und Protokoll“ und „Informationen und Einrichtung“. Die Auswahl der Automation gilt pro Browser und verändert weder Zeitplan noch Schaltzustand. Die automatische Zuordnung verwendet die Entitäts-ID aus dem letzten Auftrag. Dazu zuerst die App auf 0.7.3 aktualisieren, danach den Blueprint erneut importieren und die Automation einmal als Vorschau ausführen. Bei älteren Blueprints die Automation im Dialog auswählen.
+
+- Grün bedeutet aktiviert. Das schließt Vorschauen ein. Die Schreibfreigabe wird separat angezeigt.
+- Rot bedeutet deaktiviert.
+- Orange bedeutet aktiviert mit Fehler beim letzten eindeutig zugeordneten Auftrag.
+- Grau bedeutet unbekannt, etwa bei fehlender Zuordnung, getrennter HA-Verbindung oder wenn das eingebettete Fenster den Status nicht bereitstellt.
+
+Die App liest den Zustand über die einbettende HA-Oberfläche alle drei Sekunden bei sichtbarer Seite. Das erfordert keine zusätzliche Core-API-Berechtigung. Sie aktualisiert das letzte Protokoll beim Öffnen und alle 30 Sekunden. Bei mehreren Automationen bleibt der zuletzt empfangene Auftrag sichtbar, auch wenn eine andere Automation für die Anzeige gewählt ist.
 
 [Blueprint direkt in Home Assistant importieren](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fohkaja%2Fhive-network-manager%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fhive%2Fhive_namen.yaml)
 
 In Home Assistant eine Automation erstellen und aktivieren. Quelle und Ziel jeweils über die Geräteauswahl **oder** die IPv4-Adresse angeben. Die Auswahlliste stammt aus dem HA-Geräteregister. Pro Gerät wird genau eine MAC benötigt, die der Haupt-MAC einer freigegebenen Box entspricht. Wenn die Box fehlt oder eine andere Schnittstelle gemeldet wird, das Gerätefeld leeren und die IPv4-Adresse verwenden. Die App prüft die Identität erneut vor der Übernahme.
 
-**Auch bei bestehenden Automationen** muss in der App „Automatische Änderungen erlauben“ eingeschaltet sein, bevor ein Auftrag im Schreibmodus ausgeführt wird. Zunächst die Vorschau testen. Nach einem Update den Blueprint für die neuen Felder erneut importieren. Bestehende IPv4-Eingaben bleiben unterstützt. Der Statusbereich zeigt den letzten empfangenen Auftrag, keine Live-Abfrage der HA-Automation. Die Seite nach dem Lauf aktualisieren. Geprüft zählt Quellprofile nach Abzug geschützter und explizit ausgeschlossener MACs. Geändert zählt bestätigte Schreibvorgänge.
+**Auch bei bestehenden Automationen** muss in der App „Automatische Änderungen erlauben“ eingeschaltet sein, bevor ein Auftrag im Schreibmodus ausgeführt wird. Zunächst die Vorschau testen. Nach einem Update den Blueprint für die neuen Felder erneut importieren. Bestehende IPv4-Eingaben bleiben unterstützt. Der Dialog zeigt den Status und das Protokoll des letzten empfangenen Auftrags. Geprüft zählt Quellprofile nach Abzug geschützter und explizit ausgeschlossener MACs. Geändert zählt bestätigte Schreibvorgänge.
 
 ### App-Konfiguration
 
@@ -34,7 +43,7 @@ Mit fixed_source in den App-Optionen lässt sich die Quell-IP festlegen. Andere 
 
 1. Je Box beim Speichern „Auch für Automationen freigeben“ auswählen. Alternativ in der App-Konfiguration unter accounts je Box host, mac, user und password speichern und die App neu starten. Als mac dient die Haupt-MAC aus der Boxkarte in HIF!E Manager. Bei abweichender MAC stoppt der Auftrag. Die Zugangsdaten werden für jeden Lauf separat verwendet. Die Quelle benötigt Lesezugriff auf die Geräteeinstellungen und das Ziel zusätzlich Schreibzugriff.
 2. Die Datei blueprints/automation/hive/hive_namen.yaml aus dem Repository unter /config/blueprints/automation/hive/ speichern. Automationen neu laden, eine Automation aus der Blaupause erstellen und die installierte App HIF!E Manager auswählen.
-3. Über „Aktionen ausführen“ einmal manuell starten. Danach in HIF!E Manager unter FRITZ!Box-Verwaltung → Protokoll öffnen die Vorschau ansehen. Die Aktion sendet den Auftrag asynchron. Ein erfolgreicher HA-Aufruf bestätigt nur die Übergabe. Im Bericht auf die Uhrzeit achten.
+3. Über „Aktionen ausführen“ einmal manuell starten. Danach in HIF!E Manager unter Kopfzeile → Namensabgleich → Status und Protokoll die Vorschau ansehen. Die Aktion sendet den Auftrag asynchron. Ein erfolgreicher HA-Aufruf bestätigt nur die Übergabe. Im Bericht auf die Uhrzeit achten.
 4. Zum Schreiben zuerst die App-Freigabe aktivieren und die Betriebsart der Blaupause ändern oder in der Automation unter actions → data → input den Wert mode von preview auf apply setzen. Das äußere mode bleibt single. Der Zeitplan folgt der Home-Assistant-Zeitzone.
 
 Beispiel für einen direkten Test unter Entwicklerwerkzeuge → Aktionen

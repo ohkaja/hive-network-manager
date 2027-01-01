@@ -123,28 +123,104 @@ async function run(fn) {
 
 const macKey=value=>value.replace(/[-:. ]/g,'').toUpperCase()
 let settings={},runReport
+const syncPref='hife.sync.entity.v1'
+let chosen='',reportBusy=false
+try{chosen=localStorage.getItem(syncPref)||''}catch{}
+function haStates(){
+    // Read only from the enclosing HA UI. Standalone and isolated frames stay unknown.
+    try{
+        const hass=window.parent.document.querySelector('home-assistant')?.hass
+        return hass?.connected===true?hass.states:null
+    }catch{return null}
+}
+function syncStatus(){
+    if(!assistant)return
+    const states=haStates(), id=chosen||runReport?.automation
+    const state=id&&states?.[id]?.state
+    const failed=!!runReport?.error&&id===runReport.automation
+    const color=state==='off'?'off':state==='on'?(failed?'error':'on'):'unknown'
+    const message={on:'Automation aktiv',off:'Automation deaktiviert',error:'Automation aktiv · letzter Abgleich fehlerhaft',
+        unknown:!states?'Status in dieser Ansicht nicht verfügbar':!id?'Automation noch nicht zugeordnet':'Status unbekannt'}[color]
+    const button=$('#syncButton')
+    button.dataset.state=color
+    button.title='Namensabgleich · '+message
+    button.setAttribute('aria-label',button.title)
+    const label=$('#automationState')
+    if(label){
+        label.textContent=message
+        label.dataset.state=color
+        $('#automationId').textContent=id||'Keine Automation ausgewählt'
+        $('#otherSync').hidden=!(id&&runReport?.automation&&id!==runReport.automation)
+    }
+}
+function syncChoice(){
+    const states=haStates()
+    const ids=Object.keys(states||{}).filter(id=>id.startsWith('automation.')).sort()
+    if(chosen&&!ids.includes(chosen))ids.unshift(chosen)
+    return '<div class="syncLabel"><strong id="automationState"></strong><small id="automationId"></small></div>'+
+        '<label>Automation für die Statusanzeige<select id="syncEntity"><option value="">Automatisch · letzter Blueprint-Lauf</option>'+
+        ids.map(id=>'<option value="'+esc(id)+'" '+(chosen===id?'selected':'')+'>'+esc((states?.[id]?.attributes?.friendly_name||id)+' · '+id)+'</option>').join('')+
+        '</select></label><small>Auswahl nur für diesen Browser. Sie schaltet keine Automation ein oder aus.</small>'
+}
+function logDetails(d){
+    if(!d)return '<p>Noch kein Auftrag empfangen.</p>'
+    let html=d.automation?'<small>'+esc(d.automation)+'</small>':''
+    if(d.error)html+='<div class="error">'+esc(d.error)+'</div>'
+    html+='<p>'+esc(d.same)+' identisch · '+esc(d.source||'—')+' → '+esc(d.target||'—')+'</p>'
+    for(const x of d.changes)html+='<div class="tile">'+esc(x.old)+' → <b>'+esc(x.new)+'</b><small>'+esc(x.ip)+' · '+esc(x.mac)+' · '+esc(x.state)+'</small></div>'
+    if(d.skipped.length)html+='<details><summary>Übersprungene Profile</summary>'+d.skipped.map(x=>'<div class="tile">'+esc(x.mac)+'<small>'+esc(x.reason)+'</small></div>').join('')+'</details>'
+    return html
+}
+function syncPanel(){
+    modal('Home Assistant · Namensabgleich',
+        '<details class="syncArea" open><summary>Status und Protokoll</summary>'+syncChoice()+
+        '<small id="otherSync" hidden>Das letzte Protokoll gehört zu einer anderen Automation.</small><div id="lastSync">'+syncCard()+logDetails(runReport)+'</div></details>'+
+        '<details class="syncArea" '+(!runReport?'open':'')+'><summary>Informationen und Einrichtung</summary>'+syncInfo()+'</details>')
+    $('#syncEntity').onchange=e=>{
+        chosen=e.target.value
+        try{localStorage.setItem(syncPref,chosen)}catch{}
+        syncStatus()
+    }
+    syncStatus()
+}
+async function refreshReport(){
+    if(!assistant||reportBusy||document.hidden)return
+    reportBusy=true
+    try{
+        const data=await send('sync_report',{})
+        if(runReport?.time!==data.report?.time||!!runReport!==!!data.report){
+            runReport=data.report
+            const el=$('#lastSync')
+            if(el)el.innerHTML=syncCard()+logDetails(runReport)
+        }
+    }catch{}finally{reportBusy=false;syncStatus()}
+}
+setInterval(()=>{if(!document.hidden)syncStatus()},3000)
+setInterval(refreshReport,30000)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){syncStatus();refreshReport()}})
+
 function syncCard(){
     const d=runReport
     const boxLabel=h=>boxes.find(b=>b.host===h)?.name||h||'—'
-    let out='<section class="card sync"><div class="bar"><h3>Home Assistant · Namensabgleich</h3><button class="info" data-act="sync-info" aria-label="Informationen zum Namensabgleich">i</button></div>'
+    let out='<section class="sync">'
     const enabled=settings.allow_auto_apply&&!settings.read_only
     out+='<div class="line">'+pill(enabled?'Automatisches Schreiben freigegeben':'Automatisches Schreiben gesperrt',enabled?'green':'neutral')+
         (settings.allowed_boxes?pill('IP-Freigabeliste aktiv'):'')+(settings.allowed_directions||settings.fixed_source?pill('Richtung eingeschränkt'):'')+'</div>'
-    if(!d)return out+'<p>Noch kein Auftrag empfangen. Über das Info-Symbol die Blaupause importieren.</p></section>'
+    if(!d)return out+'<p>Unter „Informationen und Einrichtung“ findest du die Blaupause.</p></section>'
     const done=d.changes.filter(x=>x.state==='Bestätigt').length
     const status=d.error?(done?'Teilweise ausgeführt':'Fehler'):d.mode==='preview'?'Vorschau':'Erfolgreich'
     out+='<h3 class="route">'+esc(boxLabel(d.source))+' → '+esc(boxLabel(d.target))+'</h3>'
     out+='<small>Letzter Auftrag · '+esc(d.time?new Date(d.time).toLocaleString('de-DE'):'—')+'</small>'
     out+='<div class="counts">'+[['Geprüft',d.checked??(d.error?'—':d.same+d.changes.length+d.skipped.length)],['Geplant',d.changes.length],['Geändert',done],['Übersprungen',d.skipped.length]].map(([k,v])=>'<div><b>'+esc(v)+'</b><small>'+k+'</small></div>').join('')+'</div>'
-    return out+'<div class="bar">'+pill(status,d.error?'amber':d.mode==='preview'?'neutral':'green')+btn('sync-log','Protokoll öffnen')+'</div></section>'
+    return out+'<div class="bar">'+pill(status,d.error?'amber':d.mode==='preview'?'neutral':'green')+'</div></section>'
 }
 function syncInfo(){
     const url='https://github.com/ohkaja/hive-network-manager/blob/main/blueprints/automation/hive/hive_namen.yaml'
-    modal('Automatischer Namensabgleich',
-        '<p>Der Zeitplan läuft nur, wenn du in Home Assistant eine Automation erstellst und aktivierst. Der Import allein startet keinen Abgleich. Der letzte Auftrag zeigt keinen aktuellen Aktivierungsstatus.</p>'+
+    return (
+        '<p>Der Zeitplan läuft nur, wenn du in Home Assistant eine Automation erstellst und aktivierst. Der Import allein startet keinen Abgleich. Grün bedeutet aktiviert, auch im Vorschaumodus. Rot bedeutet deaktiviert, Orange meldet einen Fehler bei aktiver Automation. Grau bedeutet unbekannt. Die Anzeige liest den Zustand über die eingebettete Home-Assistant-Oberfläche.</p>'+
         '<ol><li>Beide Boxen mit „Auch für Automationen freigeben“ speichern oder unter App-Konfiguration → Zugänge hinterlegen.</li>'+
-        '<li>Blueprint importieren, Automation erstellen und Quell- und Zielbox auswählen. Fehlt die passende Geräte-MAC, stattdessen die IPv4-Adresse eintragen.</li>'+
-        '<li>Vorschau ausführen und Protokoll prüfen. Zum Schreiben „Automatische Änderungen erlauben“ in der App und „Namen auf der Zielbox ändern“ im Blueprint aktivieren.</li></ol>'+
+        '<li>Den aktuellen Blueprint importieren, Automation erstellen und Quell- und Zielbox auswählen. Fehlt die passende Geräte-MAC, stattdessen die IPv4-Adresse eintragen.</li>'+
+        '<li>Vorschau ausführen und Protokoll prüfen. Ab dem ersten Lauf meldet der neue Blueprint die Automation automatisch. Alternativ oben manuell auswählen. Zum Schreiben „Automatische Änderungen erlauben“ in der App und „Namen auf der Zielbox ändern“ im Blueprint aktivieren.</li></ol>'+
         '<div class="tile"><b>Zugriff einschränken</b><p>Home Assistant schützt die Oberfläche über Ingress. Die IP-Freigabeliste unter App-Konfiguration begrenzt die erreichbaren FRITZ!Boxen. Ohne Liste sind weitere private Box-Adressen mit passenden Anmeldedaten möglich. Auch erlaubte Richtungen und Nur-Lese-Modus lassen sich festlegen.</p></div>'+
         '<div class="links"><a target="_blank" rel="noopener noreferrer" href="https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url='+encodeURIComponent(url)+'">Blueprint importieren</a>'+
         '<a target="_blank" rel="noopener noreferrer" href="/config/automation/dashboard">Automatisierungen öffnen</a></div>')
@@ -157,6 +233,8 @@ function load(data) {
     folded.clear()
     if(!maps[view])view=''
     assistant=!!data.assistant;boxes = data.boxes;
+    $('#syncButton').hidden=!assistant
+    syncStatus()
     demo = data.demo;
     $('#mode').textContent = demo ? 'DEMO' : ''
     const stamp = new Date(data.captured || Date.now()).toLocaleTimeString('de-DE')
@@ -250,7 +328,6 @@ function render() {
     if(settings.read_only)s+='<div class="warn">Nur-Lese-Modus aktiv · Änderungen an FRITZ!Boxen sind gesperrt.</div>'
     if(page===3){showMap(s);return}
     if (page === 0) {
-        if(assistant)s+=syncCard()
         if (!boxes.length) s += '<div class="card"><h2>Erste Box einrichten</h2><p>Lokale IPv4-Adresse und FRITZ!Box-Benutzer eingeben. Für die Rollenerkennung den Zugriff für Anwendungen über TR-064 aktivieren.</p>Ohne gespeicherten Zugang nach jedem Neustart erneut anmelden.</div>'
         s += '<div class="grid routers">'+boxes.map(boxCard).join('')+'</div>'
     } else {
@@ -399,19 +476,9 @@ async function action(a, i) {
     if(settings.read_only && ['edit','reserve'].includes(a))a='detail'
     if(a==='ack'){acknowledge=false;dialog.close();return}
     if(a.startsWith('map-'))return mapAction(a,i)
-    if(a==='sync-info')return syncInfo()
-    if(a==='sync-log'){
-        const {report:d}=await api('sync_report')
-        runReport=d;render()
-        if(!d)return modal('Namensabgleich','<p>Noch kein Auftrag empfangen.</p>')
-        const applied=d.changes.filter(x=>x.state==='Bestätigt').length
-        const title=d.mode==='preview'?'Vorschau':d.mode==='apply'?'Ausführung':'Auftrag'
-        let html='<p>'+esc(new Date(d.time).toLocaleString('de-DE'))+'<br>'+esc(d.source)+' → '+esc(d.target)+'</p>'
-        if(d.error)html+='<div class="error">'+esc(d.error)+'</div>'
-        html+='<div class="line">'+pill(d.same+' identisch')+pill(d.changes.length+' vorgesehen')+pill(applied+' bestätigt','green')+pill(d.skipped.length+' übersprungen')+'</div>'
-        for(const x of d.changes)html+='<div class="tile">'+esc(x.old)+' → <b>'+esc(x.new)+'</b><small>'+esc(x.ip)+' · '+esc(x.mac)+' · '+esc(x.state)+'</small></div>'
-        if(d.skipped.length)html+='<details><summary>Übersprungene Profile</summary>'+d.skipped.map(x=>'<div class="tile">'+esc(x.mac)+'<small>'+esc(x.reason)+'</small></div>').join('')+'</details>'
-        modal('Namensabgleich · '+title,html)
+    if(a==='sync'){
+        syncPanel()
+        void refreshReport()
         return
     }
     if(a==='settings'){

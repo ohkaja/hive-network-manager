@@ -1,3 +1,9 @@
+## 0.7.3
+
+- Der Namensabgleich ist jetzt über das Symbol mit zwei Pfeilen in der Kopfzeile erreichbar. Der Dialog bündelt Status, letztes Protokoll, Hinweise und Blueprint-Import.
+- Grün steht für eine aktive Automation, Rot für deaktiviert und Grau für unbekannt. Orange zeigt einen Fehler beim letzten zugeordneten Auftrag einer aktiven Automation.
+- Die Automation lässt sich im Dialog auswählen. Für die automatische Zuordnung zuerst die App aktualisieren, anschließend den neuen Blueprint importieren und einmal ausführen. Alte Blueprints funktionieren mit manueller Auswahl weiter.
+
 ## 0.7.2
 
 - Build-Fehler aus 0.7.1 behoben. Die Datei icon.png ist jetzt im Docker-Build-Kontext enthalten. Ein Test prüft die Freigabeliste für alle COPY-Quellen.

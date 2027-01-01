@@ -28,9 +28,14 @@ def run(core, options, command, report):
         "Unbekannter Befehl.",
     )
     check(
-        set(command) <= set("command source target mode manual_only exclude max_changes".split()),
+        set(command) <= set("command source target mode manual_only exclude max_changes automation".split()),
         "Unbekanntes Feld im Auftrag.",
     )
+    entity = command.get("automation", "")
+    check(isinstance(entity, str) and (not entity or re.fullmatch(r"automation\.[a-z0-9_]{1,255}", entity)),
+          "Ungültige Automations-ID.")
+    if entity:
+        report["automation"] = entity
     src, dst = command.get("source"), command.get("target")
     mode = command.get("mode", "preview")
     manual = command.get("manual_only", True)
