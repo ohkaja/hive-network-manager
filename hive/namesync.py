@@ -53,6 +53,12 @@ def run(core, options, command, report):
         accounts[host] = dict(
             host=host, user=entry["user"].strip(), mac=mac, password=entry["password"]
         )
+    for host in (src, dst):
+        box = core.boxes.get(host)
+        if host not in accounts and box and box.get("shared") and not box.get("paused"):
+            check(all(box["mac"] != entry["mac"] for entry in accounts.values()),
+                  "Doppelte Box-MAC bei den Automationszugängen.")
+            accounts[host] = dict(box, password=core.saved_password(box))
     check(
         src in accounts and dst in accounts,
         "Quelle und Ziel in den App-Zugängen hinterlegen.",

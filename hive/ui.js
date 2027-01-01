@@ -1,7 +1,7 @@
 const $ = s => document.querySelector(s),
     esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';')
-const pages = ['FRITZ!Box-Verwaltung', 'Netzwerkverwaltung', 'DHCP-Verwaltung', 'Informationen']
-const icons = ['M3 13h18v7H3z M6 16h1m3 0h1m6-3V8m-4-2q4-4 8 0m-6 3q2-2 4 0', 'M9 3h6v5H9z M3 16h6v5H3z M15 16h6v5h-6z M12 8v4H6v4m6-4h6v4', 'M3 4h18v16H3z M3 9h18M9 9v11m-6-5h18', 'M12 2a10 10 0 1 1 0 20 10 10 0 1 1 0-20M12 11v6m0-10v1']
+const pages = ['FRITZ!Box-Verwaltung', 'Netzwerkverwaltung', 'DHCP-Verwaltung']
+const icons = ['M3 13h18v7H3z M6 16h1m3 0h1m6-3V8m-4-2q4-4 8 0m-6 3q2-2 4 0', 'M9 3h6v5H9z M3 16h6v5H3z M15 16h6v5h-6z M12 8v4H6v4m6-4h6v4', 'M3 4h18v16H3z M3 9h18M9 9v11m-6-5h18']
 pages.push('Netzwerkübersicht')
 icons.push('M9 2h6v5H9z M12 7v4H4v5m8-5h8v5m-8-5v5M1 16h6v5H1z M9 16h6v5H9z M17 16h6v5h-6z')
 let assistant=false,maps={},view='',zoom=90,folded=new Set(),mapFilter='all',expanded=false
@@ -27,11 +27,28 @@ function confirmBackup(){
  try{return localStorage.getItem(pref)!=='off'}catch{return true}
 }
 const protectedDevice=r=>/fritz!|(?:^|[- ])rpt[-_ ]?[0-9]+|repeater/i.test(r.name+' '+r.friendly_name)||boxes.some(b=>b.mac===r.mac.toUpperCase())
-const filters=['','on','off','diff']
+const filters=['','on','off','diff','ip','mac']
+const labels=['Alle','Aktiv','Inaktiv','Namensabweichungen','IP-Konflikte','MAC-Konflikte']
+const managed=r=>boxes.some(b=>b.mac===r.mac.toUpperCase()||b.host===r.ip)
+const deleteButton=r=>managed(r)?'':btn('delete','Auf allen Boxen löschen',r.i,'danger')
+let acknowledge=false, closeTimer
+function outcome(ok,title,lines=[]){
+    clearTimeout(closeTimer)
+    handler=null
+    acknowledge=!ok
+    overlay.close()
+    const detail=lines.map(esc).join('<br>')
+    $('#form').innerHTML='<div class="result '+(ok?'success':'failure')+'" role="'+(ok?'status':'alert')+'"><strong>'+(ok?'[OK]':'[X]')+'</strong><h2>'+esc(title)+'</h2></div>'+
+        (ok?'<div class="recap">'+detail+'</div>':'<details class="summary"><summary>Details anzeigen</summary><div class="recap">'+detail+'</div></details><div class="actions">'+btn('ack','Verstanden','','primary')+'</div>')
+    if(!dialog.open)dialog.showModal()
+    dialog.scrollTop=0
+    if(ok)closeTimer=setTimeout(()=>dialog.close(),1900)
+    else $('#form [data-act=ack]').focus()
+}
 const phases={startup:'Übersicht wird geladen …',apply:'Änderungen werden übernommen …',preview:'Änderungen werden geprüft …',add:'Box wird verbunden …',status:'Boxen und Geräte werden geladen …',detail:'Gerätedaten werden geprüft …',dns:'DNS wird geprüft …',lock:'Box wird gesperrt …',remove:'Box wird entfernt …'}
 
 async function api(action, data = {}) {
-    if(['status','apply','lock','add','remove'].includes(action)){revision++;pendingLive=null}
+    if(['status','apply','lock','add','remove','forget'].includes(action)){revision++;pendingLive=null}
     $('#phase').textContent=phases[action]||'Daten werden geladen …'
     if(!overlay.open)overlay.showModal()
     if(action==='add'){
@@ -79,20 +96,18 @@ async function send(action,data){
     return j
 }
 
-function notice(s) {
-    $('#notice').textContent = s
-}
 async function run(fn) {
     if (busy) return
     busy = true;
     document.body.classList.add('wait');
 
     try {
-        if (dialog.open) $('#error').innerHTML = '';
         await fn()
     } catch (e) {
-        if (dialog.open) $('#error').innerHTML = '<div class="error">' + esc(e.message) + '</div>';
-        else notice(e.message)
+        const message=e.message || 'Anfrage fehlgeschlagen.'
+        const context=$('#form h2')?.textContent || pages[page]
+        const reason=message.replace(/^[0-9.]+ · /,'')
+        outcome(false,reason,[context+' · '+new Date().toLocaleTimeString('de-DE'),message,'Bei Änderungen die Ansicht aktualisieren und Zuordnung prüfen.'])
     } finally {
         busy = false;
         document.body.classList.remove('wait');
@@ -130,13 +145,16 @@ function load(data) {
     groups = [...map.values()].sort((a, b) => a[0].ip.localeCompare(b[0].ip, 'de', {
         numeric: true
     }))
+    const macSets=rows.map(x=>new Set([x.mac,...x.maclist.split(',')].map(v=>v.trim().toUpperCase()).filter(Boolean)))
     for (let g of groups) {
         let r = g[0]
-        if (new Set(g.map(x => name(x).toLowerCase())).size > 1) issues.push([r, 'Abweichende Namen', 'Namen vergleichen und Zielboxen auswählen.', 'edit'])
-        if (new Set(g.map(x => x.ip).filter(Boolean)).size > 1) issues.push([r, 'Verschiedene IP-Adressen', 'Gerätedetails und DHCP-Zuordnung vergleichen.', 'detail'])
+        if (new Set(g.map(x => name(x).toLowerCase())).size > 1) issues.push([r, 'Abweichende Namen', 'Namen vergleichen und Zielboxen auswählen.', 'diff'])
+        if (new Set(g.map(x => x.ip).filter(Boolean)).size > 1) issues.push([r, 'Verschiedene IP-Adressen', 'Gerätedetails und DHCP-Zuordnung vergleichen.', 'ip'])
         for (let x of g) {
-            if (!protectedDevice(x) && x.maclist.split(',').some(m => m && m.trim().toUpperCase() != x.mac.toUpperCase())) issues.push([x, 'Weitere MAC-Adresse', 'Mesh-Alias oder gemeinsames Profil prüfen. Änderungen gesperrt.', 'detail'])
-            if (x.ip && rows.some(y => y.b === x.b && y.ip === x.ip && y.mac !== x.mac)) issues.push([x, 'IP mehrfach zugeordnet', 'Aktivität und MAC-Adressen vergleichen.', 'detail'])
+            if (macSets[x.i].size>1) issues.push([x,'Weitere MAC-Adresse','Mesh-Alias oder gemeinsames Profil prüfen.','mac'])
+            if(!x.mac || rows.some(y=>y!==x&&(x.b===y.b || y.mac.toUpperCase()!==x.mac.toUpperCase())&&[...macSets[x.i]].some(m=>macSets[y.i].has(m))))
+                issues.push([x,'MAC-Zuordnung unklar','Haupt-MAC und MAC-Liste der beteiligten Geräte vergleichen.','mac'])
+            if (x.ip && rows.some(y => y.ip === x.ip && y.mac.toUpperCase() !== x.mac.toUpperCase())) issues.push([x, 'IP mehrfach zugeordnet', 'Aktivität und MAC-Adressen vergleichen.', 'ip'])
             if(x.active==='0'&&protectedDevice(x))issues.push([x,'Infrastruktur inaktiv','Mesh-Status prüfen. Ausgemusterte Repeater lassen sich in der Geräteprüfung entfernen.','detail'])
             if (x.active === '0' && x.static_dhcp === '0' && !protectedDevice(x)) issues.push([x, 'Inaktives Profil', 'Auch ausgeschaltete Geräte erscheinen hier. Nur dauerhaft entfernte Geräte löschen.', 'delete'])
         }
@@ -154,28 +172,30 @@ function badges(b) {
         (b.dns?.length?'<span title="DNS-Anfrage an diese Box beantwortet">'+pill('DNS','service')+'</span>':pill('DNS unbestätigt'))
 }
 
+function boxActions(b,i){
+    if(demo)return ''
+    return (b.remembered?'<small>Zugang gespeichert'+(b.paused?' · pausiert':b.shared?' · auch für Automationen':'')+'</small>':'')+
+        '<div class="line">'+btn('login',b.locked?'Anmelden':'Zugang ändern',i)+
+        (b.locked?'':btn('lock','Sperren',i))+(b.remembered?btn('forget','Zugang löschen',i,'danger'):'')+btn('remove','Box entfernen',i,'danger')+'</div>'
+}
+
 function render() {
     $('nav').innerHTML = pages.map((t, i) => '<button data-act="page" data-id="' + i + '" class="' + (page === i ? 'on' : '') + '">' + icon(i) + t + '</button>').join('')
     const online = boxes.filter(b => !b.locked),
         dhcp = online.filter(b => b.dhcp === true)
-    const top = ['Boxen verbinden und Rollen automatisch ermitteln.', 'Geräte nach Haupt-MAC vergleichen und Namen auf ausgewählte Boxen übertragen.', 'Gespeicherte Reservierungen aller verbundenen Boxen. Bearbeitung nur bei bestätigtem DHCP-Server.', 'Hinweise aus den aktuellen Gerätelisten. Eine Abweichung kann beabsichtigt sein.', 'Verbindungen laut FRITZ!Box. Gestrichelte Linien markieren unsichere LAN-Pfade.'][page]
+    const top = ['Boxen verbinden und Rollen automatisch ermitteln.', 'Geräte nach Haupt-MAC vergleichen und Namen auf ausgewählte Boxen übertragen.', 'Gespeicherte Reservierungen aller verbundenen Boxen. Bearbeitung nur bei bestätigtem DHCP-Server.', 'Verbindungen laut FRITZ!Box. Gestrichelte Linien markieren unsichere LAN-Pfade.'][page]
     let s = '<div class="bar"><h1>' + pages[page] + '</h1>' + (page === 0 && !demo ? btn('add', '＋ Box hinzufügen', '', 'primary') : page === 2 && dhcp.length ? btn('new', '＋ Reservierung', '', 'primary') : '') + '</div><p>' + top + '</p>'
     if (online.length !== boxes.length && page) s += '<div class="warn">Nicht alle Boxen sind verbunden. Ergebnisse unvollständig.</div>'
-    if(page===4){showMap(s);return}
+    if(page===3){showMap(s);return}
     if (page === 0) {
-        if(assistant)s+='<div class="card bar"><div><h3>Home Assistant · Namensabgleich</h3><small>Automationen verwenden die Zugänge aus der App-Konfiguration.</small></div>'+btn('sync-log','Letzten Lauf anzeigen')+'</div>'
-        if (!boxes.length) s += '<div class="card"><h2>Erste Box einrichten</h2><p>Lokale IPv4-Adresse und FRITZ!Box-Benutzer eingeben. Für die Rollenerkennung den Zugriff für Anwendungen über TR-064 aktivieren.</p>Die Zugangsdaten bleiben im Arbeitsspeicher. Nach einem Neustart erneut anmelden.</div>'
-        s += '<div class="grid">' + boxes.map((b, i) => '<div class="card"><div class="boxTitle"><h2>' + esc(b.name) + '</h2>' + badges(b) + '</div><p>' + esc(b.host) + ' · ' + esc(b.mac) + '</p>' + (b.locked ? esc(b.error || 'Bitte anmelden.') : esc(b.model) + ' ' + esc(b.firmware) + '<small class="connected">Verbunden</small>' + b.rows.length + ' Profile · ' + b.rows.filter(reserved).length + ' Reservierungen' + (b.dhcp && b.pool ? '<small>DHCP-Bereich · ' + esc(b.pool) + '</small>' : '') + '<small>DNS laut TR-064 · ' + esc(b.servers || 'unbekannt') + '</small>' + (b.mesh_source?'<small>Mesh-Erkennung · '+esc(b.mesh_source)+'</small>':'') + b.warnings.map(x => '<div class="warn">' + esc(x) + '</div>').join('')) + (!demo ? '<div class="line">' + (b.locked ? btn('login', 'Anmelden', i) : btn('lock', 'Sperren', i)) + btn('remove', 'Entfernen', i, 'danger') + '</div>' : '') + '</div>').join('') + '</div>'
+        if(assistant)s+='<div class="card bar"><div><h3>Home Assistant · Namensabgleich</h3><small>Automationen verwenden App-Zugänge oder ausdrücklich freigegebene Anmeldungen.</small></div>'+btn('sync-log','Letzten Lauf anzeigen')+'</div>'
+        if (!boxes.length) s += '<div class="card"><h2>Erste Box einrichten</h2><p>Lokale IPv4-Adresse und FRITZ!Box-Benutzer eingeben. Für die Rollenerkennung den Zugriff für Anwendungen über TR-064 aktivieren.</p>Ohne gespeicherten Zugang nach jedem Neustart erneut anmelden.</div>'
+        s += '<div class="grid">' + boxes.map((b, i) => '<div class="card"><div class="boxTitle"><h2>' + esc(b.name) + '</h2>' + badges(b) + '</div><p>' + esc(b.host) + ' · ' + esc(b.mac) + '</p>' + (b.locked ? esc(b.error || 'Bitte anmelden.') : esc(b.model) + ' ' + esc(b.firmware) + '<small class="connected">Verbunden</small>' + b.rows.length + ' Profile · ' + b.rows.filter(reserved).length + ' Reservierungen' + (b.dhcp && b.pool ? '<small>DHCP-Bereich · ' + esc(b.pool) + '</small>' : '') + '<small>DNS laut TR-064 · ' + esc(b.servers || 'unbekannt') + '</small>' + (b.mesh_source?'<small>Mesh-Erkennung · '+esc(b.mesh_source)+'</small>':'') + b.warnings.map(x => '<div class="warn">' + esc(x) + '</div>').join('')) + boxActions(b,i) + '</div>').join('') + '</div>'
     } else {
-        if (page === 1) s += '<div class="stats">' + [
-            [groups.length, 'Geräte'],
-            [groups.filter(g => g.some(live)).length, 'Aktiv'],
-            [groups.filter(g=>!g.some(live)).length,'Inaktiv'],
-            [issues.filter(x => x[3] === 'edit').length, 'Abweichungen']
-        ].map(([n,t],i)=>'<button data-act="stat" data-id="'+i+'" aria-pressed="'+(filter===filters[i])+'"><b>'+n+'</b><small>'+t+'</small></button>').join('')+'</div>'
+        if(page===1)s+='<div class="stats">'+labels.map((t,i)=>'<button data-act="stat" data-id="'+i+'"><b>0</b><small>'+t+'</small></button>').join('')+'</div>'
         if (page === 2 && !dhcp.length) s += '<div class="warn">Kein bestätigter DHCP-Server. TR-064 und Box-Anmeldung prüfen.</div>'
-        if (page === 3 && dhcp.length > 1) s += '<div class="warn">Mehrere DHCP-Server aktiv. Prüfe, ob sie getrennte Netze versorgen.</div>'
-        s += '<div class="tools">'+(page===1?'<select id="boxFilter" aria-label="Box filtern"><option value="">Alle Boxen ('+online.length+')</option>'+boxes.map((b,i)=>b.locked?'':'<option value="'+i+'">'+esc(b.name)+'</option>').join('')+'</select>':'')+'<input type="search" id="search" placeholder="Name, IP oder MAC suchen" value="' + esc(term) + '">' + (page === 1 ? '<select id="filter"><option value="">Alle Geräte</option><option value="diff">Abweichende Namen</option><option value="on">Aktiv</option><option value="off">Inaktiv</option></select>' : '') + '</div><div id="list"></div>'
+        if (page === 1 && dhcp.length > 1) s += '<div class="warn">Mehrere DHCP-Server aktiv. Prüfe, ob sie getrennte Netze versorgen.</div>'
+        s += '<div class="tools">'+(page===1?'<select id="boxFilter" aria-label="Box filtern"><option value="">Alle Boxen ('+online.length+')</option>'+boxes.map((b,i)=>b.locked?'':'<option value="'+i+'">'+esc(b.name)+'</option>').join('')+'</select>':'')+'<input type="search" id="search" placeholder="Name, IP oder MAC suchen" value="' + esc(term) + '">' + '</div><div id="list"></div>'
     }
     $('#content').innerHTML = s
     if (page) {
@@ -184,14 +204,6 @@ function render() {
             list()
         };
         if($('#boxFilter'))$('#boxFilter').onchange=list
-        if ($('#filter')) {
-            $('#filter').value = filter;
-            $('#filter').onchange = e => {
-                filter = e.target.value;
-                document.querySelectorAll('.stats button').forEach((el,i)=>el.setAttribute('aria-pressed',String(filter===filters[i])))
-                list()
-            }
-        }
         list()
     }
 }
@@ -204,34 +216,35 @@ function list() {
     function addRow(r,on,act,cells,trash=false){
         const label=on?'Aktiv':'Inaktiv'
         const status='<span class="dot" role="img" aria-label="'+label+'" title="'+label+'"></span>'
-        const remove=trash?'<button type="button" class="trash" data-act="release" data-id="'+r.i+'" title="Reservierung aufheben" aria-label="Reservierung aufheben"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg></button>':''
+        const labelTrash=page===1?'Geräteprofil auf allen Boxen löschen':'Reservierung aufheben'
+        const remove=trash?'<button type="button" class="trash" data-act="'+(page===1?'delete':'release')+'" data-id="'+r.i+'" title="'+labelTrash+'" aria-label="'+labelTrash+'"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg></button>':''
         body.push('<tr tabindex="0" data-id="'+r.i+'" data-act="'+act+'" class="'+(on?'online':'offline')+'">'+
-            cells.map(v=>'<td>'+v+'</td>').join('')+'<td class="state">'+status+'</td>'+(page===2?'<td class="bin">'+remove+'</td>':'')+'</tr>')
+            cells.map(v=>'<td>'+v+'</td>').join('')+'<td class="state">'+status+'</td>'+'<td class="bin">'+remove+'</td>'+'</tr>')
     }
     if (page===1) {
-        head=['IP / MAC',...boxes.map(b=>b.name),'Status']
+        head=['IP / MAC',...boxes.map(b=>b.name),'Status','']
         const selected=$('#boxFilter').value
+        const counts=filters.map(()=>0)
         for(const g of groups){
-            if(selected!==''&&!g.some(x=>x.b===Number(selected)))continue
-            const r=g[0], diff=issues.some(x=>x[0]===r&&x[3]==='edit')
-            const on=selected===''?g.some(live):g.some(x=>x.b===Number(selected)&&live(x))
-            if(!g.some(ok)||filter==='diff'&&!diff||filter==='on'&&!on||filter==='off'&&on)continue
-            addRow(r,on,'edit',[info(r)+(diff?pill('Abweichung','amber'):''),...boxes.map((b,i)=>g.filter(x=>x.b===i).map(x=>esc(name(x))+(r.ip!==x.ip?'<small>'+esc(x.ip)+'</small>':'')).join('<br>')||'—')])
+            const visible=g.filter(x=>selected===''||x.b===Number(selected))
+            if(!visible.length || !g.some(ok))continue
+            const r=g[0], on=visible.some(live)
+            const flags=new Set(['',on?'on':'off'])
+            for(const [x,,,kind] of issues)if(g.includes(x))flags.add(kind)
+            filters.forEach((f,i)=>{if(flags.has(f))counts[i]++})
+            if(!flags.has(filter))continue
+            const tags=['diff','ip','mac'].map((key,i)=>flags.has(key)?pill(['Name','IP','MAC'][i],'amber'):'').join(' ')
+            addRow(r,on,'edit',[info(r)+tags,...boxes.map((b,i)=>g.filter(x=>x.b===i).map(x=>esc(name(x))+(r.ip!==x.ip?'<small>'+esc(x.ip)+'</small>':'')).join('<br>')||'—')],!g.some(managed))
         }
+        document.querySelectorAll('.stats button').forEach((el,i)=>{
+            el.setAttribute('aria-pressed',String(filter===filters[i]))
+            el.querySelector('b').textContent=counts[i]
+        })
     } else if(page===2) {
         head=['Gemeldete IP / MAC','Gerät','Box','Status','']
         for(const r of rows.filter(reserved).filter(ok)){
             const canEdit=boxes[r.b].dhcp===true
             addRow(r,live(r),canEdit?'reserve':'detail',[info(r),esc(name(r)),esc(boxes[r.b].name)],canEdit)
-        }
-    } else {
-        head=['Gerät','Befund','Empfehlung','Status']
-        for(const g of groups){
-            const hits=issues.filter(x=>g.includes(x[0]))
-            if(!hits.length || !(g.some(ok)||hits.some(x=>x[1].toLowerCase().includes(term.toLowerCase()))))continue
-            const r=g[0]
-            const unique=i=>[...new Set(hits.map(x=>esc(x[i])))].join('<br>')
-            addRow(r,g.some(live),'info',[esc(name(r))+'<small>'+esc(r.mac)+'</small><small>'+[...new Set(g.map(x=>esc(boxes[x.b].name)))].join(' · ')+'</small>',unique(1),unique(2)])
         }
     }
     $('#list').innerHTML=body.length?'<div class="sheet"><table><thead><tr>'+head.map(t=>'<th>'+esc(t)+'</th>').join('')+'</tr></thead><tbody>'+body.join('')+'</tbody></table></div><small>'+body.length+' Einträge</small>':'<div class="card">Keine passenden Einträge.</div>'
@@ -246,6 +259,8 @@ function facts(pairs){
 }
 
 function modal(title, html, submit, fn) {
+    clearTimeout(closeTimer)
+    acknowledge=false
     handler = fn
     $('#form').innerHTML = '<h2>' + esc(title) + '</h2>' + html + '<div id="error" role="alert"></div><div class="actions">' + btn('close', submit ? 'Abbrechen' : 'Schließen') + (submit ? '<button type="submit" class="primary">' + esc(submit) + '</button>' : '') + '</div>'
     if (!dialog.open) dialog.showModal()
@@ -258,8 +273,10 @@ function field(label, key, v = '', type = 'text') {
 const tile = (r) => '<div class="tile"><b>' + esc(boxes[r.b].name) + ' · ' + esc(name(r)) + '</b><small>' + esc(r.ip) + ' · ' + esc(r.mac) + ' · ' + esc(r.UID) + '</small></div>'
 async function reload(action = 'status', arg = {}) {
     const data = await api(action, arg)
-    dialog.close();
     load(data)
+    const errors=boxes.filter(b=>b.error).map(b=>b.host+' · '+b.error)
+    if(errors.length)return outcome(false,'Mindestens eine Box konnte nicht geladen werden.',errors)
+    if(action!=='status')outcome(true,({add:'Box verbunden',lock:'Box gesperrt',forget:'Gespeicherter Zugang gelöscht',remove:'Box entfernt'})[action])
 }
 async function preview(op, items, value = '') {
     const res = await api('preview', {
@@ -276,28 +293,44 @@ async function preview(op, items, value = '') {
         name: 'Neuer Name · ' + value,
         reserve: 'Reservieren · ' + value,
         release: 'Reservierung aufheben',
-        retire: 'Inaktiven Repeater entfernen', delete: 'Gesamtes Profil löschen'
+        delete: 'Profil löschen · '+(live(items[i])?'aktiv':'inaktiv')
     })[op]) + '</b><small>IPv4 im Profil · ' + esc(p.ipv4.join(', ') || '—') + '</small>').join('')
     text += '<div class="warn">Änderung an ' + items.length + ' Box(en). Unterbrechung möglich. Keine automatische Rücknahme. ' + (op === 'delete' ? 'Alle zugehörigen Geräteeinstellungen gehen verloren. Neuerkennung ungewiss.' : op === 'reserve' ? 'Andere statische Geräte können unsichtbar sein. Zieladresse selbst prüfen. Die neue IP wird gegebenenfalls erst beim nächsten DHCP-Bezug aktiv.' : '') + '</div>'
-    if(op==='retire'){
-        const p=res.preview[0]
-        text+='<div class="tile">Weitere MACs · '+esc(p.before.maclist||'—')+'<br>Mesh-Kopplung · '+esc(p.links.nexuspeer_UID||'—')+'</div><div class="warn">Entfernt das gesamte Profil samt Namen und zugehörigen Einstellungen auf dieser Box. Die Mesh-Kopplung kann verloren gehen. Bei Wiederverwendung ist eventuell erneutes Koppeln nötig.</div>'
+    if(op==='delete'){
+        text+='<p>Alle verwalteten Boxen geprüft. Gelöscht wird auf jeder Box mit passendem Profil, unabhängig vom Tabellenfilter.</p>'
+        if(items.some(live))text+='<div class="warn">Aktive Geräte können kurzzeitig ausfallen und mit neuer Profil-ID wieder erscheinen.</div>'
+        for(const p of res.preview)if(p.repeater)text+='<div class="warn">'+esc(p.box)+' · Repeater kann die Mesh-Kopplung verlieren. MAC-Liste '+esc(p.before.maclist||p.before.mac)+'</div>'
     }
+    if(res.preview.some(p=>p.repeater && live(p.before)))text+='<label><input type="checkbox" name="mesh_confirm" required> Aktiven Repeater entfernen. Mesh-Kopplung und Verbindungen können ausfallen.</label>'
     text+=confirmBackup()?'<label><input type="checkbox" required> Ziel und Sicherung geprüft'+(op==='reserve'?', IP-Verfügbarkeit bestätigt':'')+'</label>':'<div class="warn">Sicherungsabfrage deaktiviert. Eine aktuelle Sicherung wird vorausgesetzt.</div>'
-    modal('Änderung bestätigen', text, demo ? 'Simulieren' : 'Jetzt ausführen', async () => {
-        const data = await api('apply', {
-            token: res.token
-        })
-        dialog.close();
-        notice(data.messages.join('\n'))
-        try {
-            await reload()
-        } catch {
-            notice(data.messages.join('\n') + '\nAktualisierung fehlgeschlagen.')
+    modal('Änderung bestätigen', text, demo ? 'Simulieren' : 'Jetzt ausführen', async f => {
+        let data
+        try{
+            data=await api('apply',{token:res.token,mesh_confirm:f.has('mesh_confirm')})
+        } catch(e) {
+            outcome(false,'Ausführung nicht bestätigt.',[e.message,'Vor einem weiteren Versuch den Zustand aktualisieren.'])
+            return
         }
+        const lines=data.messages.slice()
+        let ok=data.ok===true
+        let title=ok?(op==='delete'?'Löschung angenommen':'Änderung bestätigt'):data.completed?'Teilweise ausgeführt ('+data.completed+' von '+data.total+')':'Ausführung nicht bestätigt'
+        try{
+            const fresh=await send('status',{})
+            load(fresh)
+            for(const b of boxes){
+                if(b.error){ok=false;lines.push(b.host+' · '+b.error)}
+                if(op==='delete'&&b.rows.some(x=>res.preview.some(p=>p.box===b.host&&p.before.UID===x.UID))){
+                    ok=false
+                    lines.push(b.host+' · Alte Profil-ID noch vorhanden. Zustand prüfen.')
+                }
+            }
+        }catch(e){ok=false;lines.push('Aktualisierung fehlgeschlagen. '+e.message)}
+        if(!ok&&data.ok)title='Änderung angenommen, Kontrolle unvollständig'
+        outcome(ok,(demo?'Simulation · ':'')+title,lines)
     })
 }
 async function action(a, i) {
+    if(a==='ack'){acknowledge=false;dialog.close();return}
     if(a.startsWith('map-'))return mapAction(a,i)
     if(a==='sync-log'){
         const {report:d}=await api('sync_report')
@@ -315,12 +348,11 @@ async function action(a, i) {
     if(a==='settings'){
         modal('Einstellungen','<label><input type="checkbox" name="confirm" '+(confirmBackup()?'checked':'')+'> Ziel und Sicherung vor jeder Änderung bestätigen</label><div class="warn">Bei deaktivierter Abfrage wird eine vorhandene Sicherung vorausgesetzt. Vorschau und technische Prüfungen bleiben aktiv.</div><small>Gilt für alle Boxen in diesem Browser.</small>','Speichern',f=>{
             localStorage.setItem(pref,f.has('confirm')?'on':'off')
-            dialog.close()
-            notice(confirmBackup()?'Sicherungsabfrage aktiviert.':'Sicherungsabfrage deaktiviert. Eine aktuelle Sicherung wird vorausgesetzt.')
+            outcome(true,confirmBackup()?'Sicherungsabfrage aktiviert.':'Sicherungsabfrage deaktiviert. Eine aktuelle Sicherung wird vorausgesetzt.')
         })
         return
     }
-    if(a==='stat'){filter=filters[i];term='';render();return}
+    if(a==='stat'){filter=filters[i];list();return}
 
     let b = boxes[i],
         r = rows[i]
@@ -339,16 +371,27 @@ async function action(a, i) {
         return
     }
     if (a === 'refresh') {
-        notice('');
         return reload()
     }
     if (a === 'add' || a === 'login') {
         let existing = a === 'login' ? b : null
-        modal('FRITZ!Box verbinden', (existing ? '<p>' + esc(b.host) + '</p>' : field('Lokale IPv4-Adresse', 'host')) + field('FRITZ!Box-Benutzer', 'user', existing?.user) + field('Kennwort', 'password', '', 'password') + '<small>Nur im vertrauenswürdigen LAN verwenden. Die Box-Verbindung nutzt HTTP. Alle Nutzer dieser App teilen freigeschaltete Boxen bis zum Sperren oder Neustart.</small>', 'Verbindung prüfen', f => reload('add', {
+        const options='<label><input type="checkbox" name="remember" '+(existing?.remembered?'checked':'')+'> Zugang speichern und nach Neustart anmelden</label>'+
+            '<small>Verschlüsselt mit lokalem Schlüssel. Wer auf die App-Daten samt Schlüssel oder ein vollständiges Backup zugreift, kann das Kennwort lesen. Sperren pausiert die Anmeldung.</small>'+
+            (assistant?'<label><input type="checkbox" name="shared" '+(existing?.shared?'checked':'')+'> Auch für Automationen freigeben</label>':'')
+        modal('FRITZ!Box verbinden', (existing ? '<p>' + esc(b.host) + '</p>' : field('Lokale IPv4-Adresse', 'host')) + field('FRITZ!Box-Benutzer', 'user', existing?.user) + field('Kennwort', 'password', '', 'password') + options + '<small>Nur im vertrauenswürdigen LAN verwenden. Die Box-Verbindung nutzt HTTP. Alle Nutzer dieser App teilen freigeschaltete Boxen bis zum Sperren oder Neustart.</small>', 'Verbindung prüfen', f => reload('add', {
             host: existing?.host || f.get('host').trim(),
             user: f.get('user'),
-            password: f.get('password')
+            password: f.get('password'), remember:f.has('remember'),shared:f.has('shared')
         }));
+        const remember=$('[name=remember]'), shared=$('[name=shared]')
+        if(shared){
+            remember.onchange=()=>{shared.disabled=!remember.checked;if(shared.disabled)shared.checked=false}
+            remember.onchange()
+        }
+        return
+    }
+    if(a==='forget'){
+        modal('Zugang löschen','<p>Gespeicherten Zugang für '+esc(b.name)+' entfernen und Box sperren? Separate HA-App-Zugänge bleiben bestehen.</p>','Zugang löschen',()=>reload(a,{host:b.host}))
         return
     }
     if (a === 'lock') return reload(a, {
@@ -360,14 +403,9 @@ async function action(a, i) {
         }));
         return
     }
-    if (a === 'info') {
-        const g=groups.find(g=>g.includes(r))
-        modal('Informationen · '+name(r),'<p>'+esc(r.mac)+'</p>'+findings(g)+'<div class="line">'+btn('detail','Prüfen',r.i,'primary')+(g.some(protectedDevice)?'':btn('edit','Namen bearbeiten',r.i))+'</div>')
-        return
-    }
     if (a === 'edit') {
         const g = groups.find(g => g.includes(r))
-        const checkBtn=btn('detail','Prüfen',r.i)
+        const checkBtn=btn('detail','Prüfen',r.i)+deleteButton(r)
         if(g.some(protectedDevice)){
             modal('Infrastruktur · '+name(r),g.map(tile).join('')+'<p>Namensänderung für dieses Infrastrukturprofil gesperrt.</p>'+checkBtn)
             return
@@ -390,19 +428,20 @@ async function action(a, i) {
     if (a === 'new' || a === 'reserve') {
         const valid = a === 'new' ? rows.filter(x => boxes[x.b].dhcp === true && x.static_dhcp === '0' && x.ip && !boxes.some(b => b.mac === x.mac.toUpperCase())) : [r]
         if (!valid.length) throw Error('Kein erkanntes Gerät mit IPv4 verfügbar.')
-        modal('DHCP-Reservierung', '<label>Erkanntes Gerät<select name="device">' + valid.map(x => '<option value="' + x.i + '">' + esc(boxes[x.b].name + ' · ' + name(x) + ' · ' + x.ip + ' · ' + x.mac) + '</option>').join('') + '</select></label>' + field('Gewünschte IPv4-Adresse', 'value', valid[0].ip) + '<small>Die aktuelle Geräte-IP kann vom gespeicherten DHCP-Wert abweichen. Der Client muss DHCP verwenden.</small>', 'Vorschau', f => preview('reserve', [rows[Number(f.get('device'))]], f.get('value').trim()))
+        modal('DHCP-Reservierung', '<label>Erkanntes Gerät<select name="device">' + valid.map(x => '<option value="' + x.i + '">' + esc(boxes[x.b].name + ' · ' + name(x) + ' · ' + x.ip + ' · ' + x.mac) + '</option>').join('') + '</select></label>' + field('Gewünschte IPv4-Adresse', 'value', valid[0].ip) + '<small>Die aktuelle Geräte-IP kann vom gespeicherten DHCP-Wert abweichen. Der Client muss DHCP verwenden.</small>'+(a==='reserve'?'<div class="line">'+btn('release','Reservierung aufheben',r.i,'danger')+'</div>':''), 'Vorschau', f => preview('reserve', [rows[Number(f.get('device'))]], f.get('value').trim()))
         $('[name=device]').onchange = e => {
             $('[name=value]').value = rows[Number(e.target.value)].ip
         };
         return
     }
-    if (['release', 'delete','retire'].includes(a)) return preview(a, [r])
+    if(a==='release')return preview(a,[r])
+    if(a==='delete')return preview('delete',groups.find(g=>g.includes(r)))
     if (a === 'detail') {
         const group = groups.find(g => g.includes(r))
         const editing=!!$('#form [name=source]')
         const draft=editing?new FormData($('form')):null
         const hits=findings(group)
-        let html='<p class="mono">'+esc(r.mac)+'</p>'+(hits?'<details class="summary"><summary>Hinweise und Empfehlungen</summary>'+hits+'</details>':'')
+        let html='<p class="mono">'+esc(r.mac)+'</p>'+(hits?'<details class="summary" open><summary>Hinweise und Empfehlungen</summary>'+hits+'</details>':'')
         for (let x of group) {
             html+='<article class="check"><div class="bar"><h3>'+esc(boxes[x.b].name)+'</h3>'+pill(live(x)?'Aktiv':'Inaktiv',live(x)?'green':'')+'</div><strong>'+esc(name(x))+'</strong>'
             html+=facts([['Aktuelle IP',x.ip],['Reservierung',reserved(x)?'Ja':'Nein']])
@@ -413,10 +452,6 @@ async function action(a, i) {
                 })
                 html+=facts([['IPv4 im Profil',d.ipv4.join(', ')],['Nachbarname',d.neighbor]])
                 html+='<details><summary>Technische Details</summary>'+facts([['Profil-ID',x.UID],['MAC-Liste',x.maclist],['Mesh-ID',d.mesh],['Modell',d.model],['Nexus',d.nexus]])+'</details>'
-                if(d.repeater && x.active==='0' && !boxes.some(b=>b.mac===x.mac.toUpperCase()||b.host===x.ip)){
-                    html+=reserved(x)?'<div class="warn">Vor dem Entfernen die DHCP-Reservierung prüfen und aufheben.</div>':'<div class="line">'+btn('retire','Repeater entfernen · '+boxes[x.b].name,x.i,'danger')+'</div>'
-                }
-                else if(!group.some(protectedDevice)&&!d.mesh&&!d.rules&&!/fritz!|repeater/i.test(d.model||'')&&issues.some(v=>v[0]===x&&v[3]==='delete')&&!issues.some(v=>v[0]===x&&v[3]==='detail'))html+='<div class="line">'+btn('delete','Löschung prüfen · '+boxes[x.b].name,x.i,'danger')+'</div>'
             } catch (e) {
                 html += '<div class="error">' + esc(e.message) + '</div>'
             }
@@ -437,7 +472,7 @@ async function action(a, i) {
             html+='</article>'
         }
         if(!group.some(protectedDevice))html+=btn('backedit',draft?'Zurück zur Bearbeitung':'Namen bearbeiten',r.i)
-        modal('Geräteprüfung',html)
+        modal('Geräteprüfung',html+' '+deleteButton(r))
         const back=$('[data-act=backedit]')
         if(back)back.onclick=async e=>{
             e.stopPropagation()
@@ -463,7 +498,7 @@ $('form').onsubmit = e => {
     if (handler) run(() => handler(new FormData(e.target)))
 }
 dialog.addEventListener('cancel', e => {
-    if (busy) e.preventDefault()
+    if (busy || acknowledge) e.preventDefault()
 })
 dialog.addEventListener('close', () => {
     if (!dialog.open) $('#form').innerHTML = ''
@@ -589,6 +624,6 @@ run(async()=>{
     }).catch(e=>{
         if(id!==revision)return
         $('#cache').textContent='Zwischenspeicher · Live-Abfrage fehlgeschlagen'
-        notice(e.message)
+        $('#cache').title=e.message
     })
 })

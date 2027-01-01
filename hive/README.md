@@ -1,4 +1,4 @@
-# HIF!E Manager 0.5.0 · Beta
+# HIF!E Manager 0.6.0 · Beta
 
 Lokale Weboberfläche für eine oder mehrere FRITZ!Boxen im gleichen Heimnetz. Die App startet ohne vorkonfigurierte Zugangsdaten. Der automatische Namensabgleich erfordert eine separat eingerichtete HA-Automation.
 
@@ -21,15 +21,17 @@ Alternativ im Ordner hive eine virtuelle Python-Umgebung anlegen, requirements.t
 ## Bedienung
 
 - FRITZ!Box-Verwaltung zeigt die erkannte Rolle pro Box. Die Mesh-Rolle stammt aus der Mesh-Liste per TR-064, zugeordnet über die eigene MAC. DHCP und Bereich stammen aus LANHostConfigManagement/GetInfo. Eine A-Antwort für fritz.box auf UDP 53 aktiviert die DNS-Prüfung. Das belegt keine DNS-Autorität und sagt nichts über den tatsächlich vom Client genutzten Resolver aus.
-- Netzwerkverwaltung gruppiert nach Haupt-MAC. Bearbeiten öffnet den Vergleich. Quellnamen übernehmen, Zielboxen markieren und Vorschau prüfen. Der Auswahlkreis bestimmt die Namensquelle. Die Häkchen bestimmen die Zielboxen. Eine Texteingabe aktiviert den eigenen Namen. „Prüfen“ zeigt die IPv4-Liste und fragt bei geeigneten Namen A und PTR direkt bei den antwortenden Boxen ab.
+- Netzwerkverwaltung gruppiert nach Haupt-MAC. Ein Zeilenklick öffnet den Vergleich. Quellnamen übernehmen, Zielboxen markieren und Vorschau prüfen. Der Auswahlkreis bestimmt die Namensquelle. Die Häkchen bestimmen die Zielboxen. Eine Texteingabe aktiviert den eigenen Namen. „Prüfen“ zeigt die IPv4-Liste und fragt bei geeigneten Namen A und PTR direkt bei den antwortenden Boxen ab.
 - DHCP-Verwaltung listet static_dhcp=1 und die aktuell gemeldete Geräte-IP. Dieser Wert kann von der gespeicherten Reservierungsadresse abweichen. „+ Reservierung“ funktioniert für bekannte Geräte mit eindeutiger IPv4. Fremde Haupt-IP, gemeldete reservierte Zieladressen und PTR-Treffer sperren einen IP-Wechsel. Offline-Geräte oder statische IPs ohne DNS-Eintrag können unerkannt bleiben. Adressplan prüfen. Bei DHCP-Änderungen den nächsten Bezug am Gerät kontrollieren.
-- Informationen zeigt Hinweise aus den Hauptlisten. Mehrfach-IP innerhalb eines einzelnen Profils ist in „Prüfen“ sichtbar. Ein inaktives Profil kann etwa ein ausgeschalteter Drucker sein. Nur bewusst stillgelegte Geräte löschen. Bei normalen Geräten mit Freigaben, Mesh-Zuordnungen, Reservierungen, manuell vergebenen Namen und unbekannten Schutzfeldern wird eine Löschung blockiert.
+- Die sechs Filter zählen Geräte nach Haupt-MAC im aktuellen Such- und Boxfilter. IP-Konflikte umfassen verschiedene gemeldete IPs derselben MAC und dieselbe IP bei verschiedenen Haupt-MACs. MAC-Konflikte umfassen zusätzliche oder mehrfach zugeordnete MACs. Mesh-Aliasse können beabsichtigt sein. „Prüfen“ zeigt die Befunde und Empfehlungen. Historische Nebenadressen sind erst in der Detailprüfung verfügbar.
 
 ## Betrieb und Grenzen
 
 Nur auf einem vertrauenswürdigen PC bzw. unter administrativ kontrolliertem HA im vertrauenswürdigen LAN betreiben. HTTP zur Box ist unverschlüsselt, Sitzung und Nutzdaten sind im Netz nicht gegen Mitlesen geschützt. Wer Zugriff auf die laufende App hat, kann freigeschaltete Boxen bedienen. Nach der Arbeit jede Box sperren oder Anwendung stoppen. Das Schließen des Browserfensters beendet den Server nicht.
 
-Unter .hive bzw. /data liegen boxes.json mit Benutzername, MAC, IP und Boxnamen und journal.jsonl mit geplanten Schreibversuchen und alten Profilfeldern. Interaktiv eingegebene Kennwörter hält die App nur im Prozessspeicher. Die optionalen HA-Automationszugänge stehen dauerhaft in der App-Konfiguration. „Entfernen“ löscht die Box aus der Verwaltung, frühere Protokollzeilen bleiben erhalten. Die Dateien vertraulich behandeln.
+Boxdaten und Journal liegen unter .hive bzw. /data. Standardmäßig bleiben interaktive Kennwörter im Arbeitsspeicher. Unter „Zugang ändern“ oder bei der Anmeldung lässt sich die Speicherung aktivieren. Dann liegen die Kennwörter verschlüsselt in boxes.json. Der Schlüssel hife.key liegt im selben Datenordner. Der Schutz greift bei Weitergabe der JSON-Datei allein. Ein vollständiges Backup oder Zugriff auf beide Dateien erlaubt die Entschlüsselung.
+
+„Sperren“ pausiert die automatische Anmeldung auch über Neustarts hinweg. „Zugang löschen“ entfernt die gespeicherte Anmeldung und sperrt die Box. Eine separate Freigabe erlaubt die Nutzung durch HA-Automationen. Separat konfigurierte HA-Zugänge haben Vorrang und bleiben von der Sperre und Löschung unberührt. Frühere Backups und Journalzeilen bleiben erhalten.
 
 Vor Änderungen eine vollständige FRITZ!Box-Sicherung erstellen. Das Journal ist kein Backup. Interne REST-Aufrufe und query.lua können sich je nach FRITZ!OS ändern. Ziel der Beta ist FRITZ!OS 8.55 mit V2-Anmeldung. Änderungen mehrerer Boxen laufen nacheinander. Teiländerungen sind möglich. Eine Vorschau gilt 90 Sekunden und nur einmal. PUT wird zurückgelesen, DELETE nach HTTP 200 als angenommen gemeldet. Die anschließende Listenaktualisierung ist eine Momentaufnahme. Bei unklarem Status erst neu prüfen. Kein automatischer zweiter Versuch, kein Rollback. Die App löscht keine einzelnen Leases und ändert keine Box-Rollen. Das Entfernen eines Repeaterprofils kann seine Mesh-Kopplung lösen.
 
@@ -42,22 +44,24 @@ Im Ordner hive führt python -m unittest -v die Offline-Tests aus. Browserfunkti
 - https://fritz.support/resources/TR-064_LAN_Host_Config_Management.pdf
 - https://fritz.support/resources/TR-064_First_Steps.pdf
 
-## Update auf 0.5.0
+## Update auf 0.6.0
 
 Bei Einrichtung über GitHub in Home Assistant das angebotene Update installieren. Nach einem Neustart die Boxen erneut entsperren.
 
-Vor dem Update die App beenden. Unter Windows die neuen Dateien in den vorhandenen Ordner hive kopieren. Das Verzeichnis .hive mit den Boxdaten bleibt erhalten. Bei Home Assistant die Dateien der lokalen App ersetzen, nach Updates suchen, aktualisieren und neu starten. Anschließend den Browser neu laden und die Boxen erneut entsperren.
+Vor dem Update die App beenden. Unter Windows die neuen Dateien in den vorhandenen Ordner hive kopieren. Das Verzeichnis .hive mit den Boxdaten bleibt erhalten. Bei Home Assistant die Dateien der lokalen App ersetzen, nach Updates suchen, aktualisieren und neu starten. Anschließend den Browser neu laden und die Boxen ohne gespeicherten Zugang erneut entsperren.
 
 - Ein Ladefenster zeigt den aktuellen Arbeitsschritt. Bis zu vier Boxen laden parallel.
 - Die Mesh-Erkennung prüft Haupt-MAC, Aliasse und Schnittstellen. Die Verwaltungs-IP dient der Gegenprüfung. Wenn eine andere verbundene Box den Teilnehmer erkennt, kann sie die fehlende Rolle liefern. Die Quelle steht auf der Boxkarte. Widersprüche lassen die Rolle offen. Die DHCP-Freigabe bleibt von der Mesh-Rolle unabhängig.
-- Die vier Kacheln filtern alle Geräte, aktive, inaktive oder abweichend benannte Geräte. Die Box-Auswahl beschränkt die Liste auf Geräte der ausgewählten Box. Die Vergleichsspalten bleiben sichtbar.
+- Die Filter Alle, Aktiv, Inaktiv, Namensabweichungen, IP-Konflikte und MAC-Konflikte lassen sich mit der Box-Auswahl und der Suche kombinieren.
 - Das Zahnrad schaltet die Sicherungsabfrage für diesen Browser und diese Webadresse um. Nach dem Abschalten erscheint in jeder Vorschau ein Warnhinweis. Die letzte Schaltfläche zum Ausführen und die technischen Prüfungen bleiben erhalten.
-- Informationen bündelt Hinweise pro Haupt-MAC. „Prüfen“ öffnet die Details aller beteiligten Boxen und bietet für geeignete inaktive Profile die Löschvorschau an. Für inaktive Repeater gibt es eine eigene Löschvorschau.
+- Im DHCP-Dialog oder über den Papierkorb die Reservierung auf der angezeigten Box aufheben. Das Geräteprofil bleibt erhalten.
 
 
-## Inaktiven Repeater entfernen
+## Geräteprofile auf allen Boxen löschen
 
-Informationen → Gerät → Prüfen → Repeater entfernen. Alternativ über Netzwerkverwaltung → Prüfen. Kontrolliere Box, MAC-Liste und UID. Die Bestätigung entfernt nur das ausgewählte Geräteprofil einer Box. Dabei können Kopplung, manueller Name und WLAN-Zuordnungen verloren gehen. Eine spätere Wiederverwendung kann erneutes Koppeln erfordern. Aktive Profile, verwaltete Boxen, Reservierungen, Freigaben und MAC-Überschneidungen auf derselben Box bleiben geschützt. Einzelne dynamische Leases auf anderen Boxen bleiben unverändert.
+Netzwerkverwaltung → Papierkorb oder Geräteprüfung → Auf allen Boxen löschen. Vor dem Löschen eine Sicherung jeder betroffenen Box anlegen. Alle verwalteten Boxen müssen entsperrt sein. Die App prüft die Haupt-MAC auf allen Boxen unabhängig vom Listenfilter. Nur die in der Vorschau gezeigten Profile werden gelöscht. Verwaltete Boxen, unklare MACs, Reservierungen, Freigaben und geschützte Profile blockieren die Aktion. Aktive Geräte können vorübergehend ausfallen und neu erscheinen. Manuelle Namen und Profilzuordnungen gehen verloren. Repeater können ihre Kopplung verlieren. Bei aktiven Repeatern ist die Mesh-Warnung separat zu bestätigen.
+
+Die Schreibvorgänge laufen nacheinander. Das erste Problem stoppt den Lauf. Bei Teilfehlern zeigt „Details anzeigen“ den Stand je Box. Erst nach „Verstanden“ schließt sich der Fehlerdialog. Die Löschung eines Profils setzt das physische Gerät nicht zurück.
 
 
 ## Neu in 0.4.2

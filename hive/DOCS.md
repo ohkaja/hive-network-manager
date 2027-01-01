@@ -1,12 +1,18 @@
 # HIF!E Manager in Home Assistant
 
-Die Seitenleiste öffnet die Verwaltung über Ingress. Für die interaktive Verwaltung die Boxen in HIF!E Manager hinzufügen. Diese Anmeldung endet beim Sperren bzw. Neustart.
+Die Seitenleiste öffnet die Verwaltung über Ingress. Für die interaktive Verwaltung die Boxen in HIF!E Manager hinzufügen. Optional „Zugang speichern“ aktivieren. Beim nächsten Start meldet sich die App bei der ersten Abfrage wieder an. „Sperren“ pausiert die automatische Anmeldung. „Zugang löschen“ entfernt sie. Schlüssel und verschlüsselte Zugangsdaten liegen zusammen unter /data. Vollständige Backups vertraulich behandeln.
+
+## Profile und DHCP
+
+Die sechs Filter unter Netzwerkverwaltung ersetzen Informationen. Zeile anklicken und „Prüfen“ für Hinweise öffnen. Der Papierkorb im Netzwerk entfernt das Profil auch aktiver Geräte auf allen verwalteten Boxen, auf denen es eindeutig vorhanden ist. Eine Boxauswahl im Filter schränkt die Löschung nicht ein. Alle Boxen vorher sichern und entsperren. Namen und Mesh-Kopplungen können verloren gehen. Keine automatische Rücknahme. Bei Teilfehlern die Details vor „Verstanden“ lesen.
+
+Unter DHCP hebt „Reservierung aufheben“ im Bearbeitungsdialog oder der Papierkorb nur die Reservierung der betreffenden Box auf.
 
 ## Automatischer Namensabgleich
 
 Mit fixed_source in den App-Optionen lässt sich die Quell-IP festlegen. Andere Richtungen werden vor der Anmeldung abgewiesen. Die Sperre gilt nur für Automationen.
 
-1. In der App-Konfiguration unter accounts je Box host, mac, user und password speichern und die App neu starten. Als mac dient die Haupt-MAC aus der Boxkarte in HIF!E Manager. Bei abweichender MAC stoppt der Auftrag. Die Zugangsdaten werden für jeden Lauf separat verwendet. Die Quelle benötigt Lesezugriff auf die Geräteeinstellungen und das Ziel zusätzlich Schreibzugriff.
+1. Je Box beim Speichern „Auch für Automationen freigeben“ auswählen. Alternativ in der App-Konfiguration unter accounts je Box host, mac, user und password speichern und die App neu starten. Als mac dient die Haupt-MAC aus der Boxkarte in HIF!E Manager. Bei abweichender MAC stoppt der Auftrag. Die Zugangsdaten werden für jeden Lauf separat verwendet. Die Quelle benötigt Lesezugriff auf die Geräteeinstellungen und das Ziel zusätzlich Schreibzugriff.
 2. Die Datei blueprints/automation/hive/hive_namen.yaml aus dem Repository unter /config/blueprints/automation/hive/ speichern. Automationen neu laden, eine Automation aus der Blaupause erstellen und die installierte App HIF!E Manager auswählen.
 3. Über „Aktionen ausführen“ einmal manuell starten. Danach in HIF!E Manager unter FRITZ!Box-Verwaltung → Letzten Lauf anzeigen die Vorschau ansehen. Die Aktion sendet den Auftrag asynchron. Ein erfolgreicher HA-Aufruf bestätigt nur die Übergabe. Im Bericht auf die Uhrzeit achten.
 4. Zum Schreiben die Betriebsart der Blaupause ändern oder in der Automation unter actions → data → input den Wert mode von preview auf apply setzen. Das äußere mode bleibt single. Der Zeitplan folgt der Home-Assistant-Zeitzone.
@@ -34,5 +40,5 @@ Der lokale App-Bezeichner ist local_hive_network. Bei abweichender Installation 
 - manual_only ist standardmäßig true. Mit false werden auch automatisch erkannte gültige Namen berücksichtigt. exclude akzeptiert eine Liste von MAC-Adressen wie ["02:00:00:00:00:42"]. Konfigurierte Boxen und ausgeschlossene Geräte bleiben außen vor.
 - In apply überschreibt der Quellname auch manuell abweichende Namen am Ziel. Nur friendly_name wird geschrieben. Kein Löschen, kein Ändern der IP oder DHCP-Reservierung. Gegenläufige Automationen vermeiden.
 - max_changes begrenzt den gesamten Lauf. Oberhalb des Limits wird nichts geschrieben. Bei Fehlern während der Übernahme stoppt HIF!E Manager. Bereits bestätigte Änderungen bleiben bestehen. Keine automatische Rücknahme. Bei „Status offen“ das Gerät kontrollieren.
-- Die letzte Auswertung liegt in /data/sync.json, das Schreibjournal in /data/journal.jsonl. Der Automationszugriff läuft unabhängig von der Webanmeldung. Sperren oder Entfernen in der Weboberfläche beendet ihn nicht. Zum Abschalten die Automation deaktivieren und bei Bedarf die Zugangsdaten aus der App-Konfiguration entfernen.
+- Die letzte Auswertung liegt in /data/sync.json, das Schreibjournal in /data/journal.jsonl. Zugänge aus den App-Optionen haben Vorrang und funktionieren unabhängig von der Webanmeldung. Automationen mit freigegebenen Webzugängen pausieren beim Sperren oder Entfernen dieser Zugänge. Zum Abschalten die Automation deaktivieren und bei Bedarf die Zugangsdaten aus der App-Konfiguration entfernen.
 - Die HA-Optionen enthalten dauerhafte Kennwörter. Zugriff auf HA, App-Daten und Backups beschränken. Die FRITZ!Box-Verbindung verwendet HTTP im vertrauenswürdigen LAN. Vor dem ersten Schreiblauf die Zielbox sichern.

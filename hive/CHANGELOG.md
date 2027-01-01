@@ -1,3 +1,11 @@
+## 0.6.0
+
+- Netzwerkverwaltung mit sechs Filteransichten, Zählern und Befunden in der Geräteprüfung. Der separate Reiter Informationen entfällt.
+- Geräteprofile auch im Betrieb per Papierkorb oder in der Detailansicht löschen. Die Vorschau umfasst alle verwalteten Boxen, unabhängig vom Filter. Aktive Repeater erfordern eine zusätzliche Bestätigung. Vorher alle betroffenen Boxen sichern.
+- DHCP-Reservierung direkt im Bearbeitungsdialog aufheben.
+- Ergebnis direkt im Dialog. [OK] schließt automatisch. [X] zeigt Details und erfordert „Verstanden“, auch bei Teilerfolgen.
+- Optionale verschlüsselte Zugangsspeicherung mit automatischer Anmeldung und separater Freigabe für Automationen. Schlüssel und Kennwörter liegen im selben App-Datenbereich. Backups schützen.
+
 ## 0.5.0
 - Neuer Name **HIF!E Manager**. App-ID und Repository-Adresse bleiben gleich.
 - Mesh-Rolle, DHCP und DNS direkt am Boxnamen. Mesh-Client bezeichnet die Mesh-Mitgliedschaft, unabhängig vom Internetzugang. DNS zeigt eine erfolgreiche Antwort auf die Testabfrage.

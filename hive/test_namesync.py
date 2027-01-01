@@ -35,6 +35,16 @@ class SyncTests(unittest.TestCase):
     def job(self, **params):
         return namesync.process(main, dict(self.cmd, **params))
 
+    def test_shared_login_opt_in(self):
+        self.accounts.pop()
+        self.save()
+        self.assertTrue(self.job(mode="preview")["error"])
+        with patch.dict(main.boxes[self.dst],shared=True), patch.dict(main.stored):
+            main.stored[self.dst] = main.seal(main.boxes[self.dst],"dummy")
+            self.assertFalse(self.job(mode="preview")["error"])
+            main.boxes[self.dst]["paused"] = True
+            self.assertTrue(self.job(mode="preview")["error"])
+
     def test_fixed_source(self):
         path = main.folder / "options.json"
         options = json.loads(path.read_text())

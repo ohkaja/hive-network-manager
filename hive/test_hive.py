@@ -63,13 +63,13 @@ class Cases(unittest.TestCase):
         )
 
         def plan():
-            return self.preview(6, "retire", [main.status()["boxes"][1]])
+            return self.preview(6, "delete", main.status()["boxes"])
 
         token = plan()["token"]
         d["nexuspeer_UID"] = "nexuspeer8"
         self.assertRaises(Stop, main.dispatch, dict(action="apply", token=token))
         for field, value in [
-            ("active", "1"),
+            ("active", "unknown"),
             ("forwardrules_UIDs", "rule1"),
             ("static_dhcp", "1"),
             ("maclist", self.a["mac"]),
@@ -79,6 +79,88 @@ class Cases(unittest.TestCase):
         main.dispatch(dict(action="apply", token=plan()["token"]))
         self.assertNotIn("landevice206", simulation.db[self.b["host"]])
 
+    def test_active_repeater_confirmation(self):
+        simulation.db[self.b["host"]]["landevice203"].update(name="RPT-8",nexuspeer_UID="nexuspeer8")
+        def plan():
+            return self.preview(3,"delete",main.status()["boxes"])["token"]
+        self.assertRaises(Stop,main.dispatch,dict(action="apply",token=plan()))
+        self.assertIn("landevice103",simulation.db[self.a["host"]])
+        self.assertTrue(main.dispatch(dict(action="apply",token=plan(),mesh_confirm=True))["ok"])
+
+    def test_all_or_no_preview(self):
+        for box in (self.a, self.b):
+            with self.assertRaisesRegex(Stop, "Zuordnung"):
+                self.preview(3, "delete", [box])
+        with patch.dict(main.keys):
+            main.keys.pop(self.b["host"])
+            with self.assertRaisesRegex(Stop, "entsperren"):
+                self.preview(3, "delete", [self.a,self.b])
+
+    def test_single_match(self):
+        del simulation.db[self.b["host"]]["landevice203"]
+        plan = self.preview(3,"delete",[self.a])
+        result = main.dispatch(dict(action="apply",token=plan["token"]))
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["completed"],1)
+
+    def test_delete_live_and_named(self):
+        d = simulation.db[self.a["host"]]["landevice103"]
+        d.update(manu_name="1", mesh_UIDs="3", wlan_UIDs="wlan3", deleteable="4",
+                 modification_flags="device_deleteable_with_config_change")
+        plan = self.preview(3,"delete",main.status()["boxes"])
+        result = main.dispatch(dict(action="apply",token=plan["token"]))
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["completed"],2)
+        for h, uid in [(self.a["host"],"landevice103"), (self.b["host"],"landevice203")]:
+            self.assertNotIn(uid,simulation.db[h])
+
+    def test_partial(self):
+        from contextlib import contextmanager
+        @contextmanager
+        def fail_second(b, password):
+            with simulation.connect(b,password) as c:
+                original = c.rest
+                def rest(uid, method="GET", body=None):
+                    if method == "DELETE" and b["host"] == self.b["host"]:
+                        raise Stop("Testfehler")
+                    return original(uid,method,body)
+                c.rest = rest
+                yield c
+        plan = self.preview(3,"delete",[self.a,self.b])
+        with patch.object(main, "connect", fail_second):
+            result = main.dispatch(dict(action="apply",token=plan["token"]))
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["completed"],1)
+        self.assertIn("Testfehler",result["messages"][1])
+        self.assertIn("landevice203",simulation.db[self.b["host"]])
+
+    def test_protected_peer_stops_all(self):
+        for key in ["blocked","static_dhcp","forwardrules_UIDs","user_UIDs","nexuspeer_UID","ipv6firewallrules_UIDs"]:
+            with patch.dict(simulation.db[self.b["host"]]["landevice203"],{key:"1"}):
+                self.assertRaises(Stop,self.preview,3,"delete",main.status()["boxes"])
+        self.assertIn("landevice103",simulation.db[self.a["host"]])
+
+    def test_saved_login(self):
+        import json, tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmp, patch.object(main,"folder",Path(tmp)), \
+                patch.object(main,"config",Path(tmp)/"boxes.json"), patch.object(main,"demo",False), \
+                patch.object(main,"boxes",deepcopy(main.boxes)), patch.dict(main.keys), patch.dict(main.stored):
+            host = self.a["host"]
+            args = dict(host=host, user="example", password="dummy-password",remember=True)
+            data = main.dispatch(dict(action="add",**args))
+            self.assertNotIn("dummy-password",main.config.read_text())
+            self.assertNotIn(main.stored[host],json.dumps(data))
+            main.keys.clear()
+            main.restore()
+            self.assertEqual(main.keys[host],args["password"])
+            main.dispatch(dict(action="lock",host=host))
+            main.restore()
+            self.assertNotIn(host,main.keys)
+            main.dispatch(dict(action="forget",host=host))
+            self.assertNotIn(host,main.stored)
+            self.assertNotIn("_sealed",main.config.read_text())
+
     def test_change(self):
         p = self.preview(3, "name", [self.a, self.b])
         req = dict(action="apply", token=p["token"])
@@ -86,7 +168,7 @@ class Cases(unittest.TestCase):
         self.assertRaises(Stop, main.dispatch, req)
 
     def test_stale(self):
-        p = self.preview(6, "delete", [self.a])
+        p = self.preview(6, "delete", [self.a,self.b])
         simulation.db[self.a["host"]]["landevice106"]["active"] = "1"
         self.assertRaises(Stop, main.dispatch, dict(action="apply", token=p["token"]))
 

@@ -26,6 +26,50 @@ boxes = (
     {} if demo or not config.exists() else json.loads(config.read_text(encoding="utf8"))
 )
 keys = {}
+# Keep encrypted values outside the dictionaries used for UI and topology responses.
+stored = {host: b.pop("_sealed") for host, b in boxes.items() if "_sealed" in b}
+
+
+def cipher(create=False):
+    from cryptography.fernet import Fernet
+    path = folder / "hife.key"
+    if create and not path.exists():
+        check(not stored, "Schlüssel fehlt. Gespeicherte Zugänge zuerst entfernen.")
+        with open(path, "xb", opener=lambda p, flags: os.open(p, flags, 0o600)) as f:
+            f.write(Fernet.generate_key())
+    return Fernet(path.read_bytes())
+
+
+def identity(b):
+    return [b["host"], b["mac"], b["user"]]
+
+
+def seal(b, password):
+    payload = json.dumps([identity(b), password]).encode()
+    return cipher(True).encrypt(payload).decode("ascii")
+
+
+def saved_password(b):
+    try:
+        binding, value = json.loads(cipher().decrypt(stored[b["host"]].encode()))
+        check(binding == identity(b) and value, "Ungültige Zuordnung.")
+        return value
+    except Exception:
+        raise Stop("Gespeicherter Zugang nicht lesbar. Bitte neu anmelden.") from None
+
+
+def restore():
+    for h, b in boxes.items():
+        if h in stored and not b.get("paused"):
+            try:
+                keys[h] = saved_password(b)
+            except Stop:
+                b["paused"] = True
+
+
+if not demo:
+    restore()
+
 plans = {}
 # Short-lived process cache, never persisted. Access is serialized by lock.
 snapshot = None
@@ -37,7 +81,8 @@ if demo:
 def save():
     if not demo:
         temp = config.with_suffix(".tmp")
-        temp.write_text(json.dumps(boxes), encoding="utf8")
+        records = {h: dict(b, _sealed=stored[h]) if h in stored else b for h, b in boxes.items()}
+        temp.write_text(json.dumps(records), encoding="utf8")
         temp.replace(config)
 
 
@@ -116,7 +161,7 @@ def inventory(c, b):
 def status(focus=None, report=lambda i: None, loaded=None):
     def read(pair):
         h, b = pair
-        item = dict(b, rows=[], locked=h not in keys)
+        item = dict(b, rows=[], locked=h not in keys, remembered=h in stored)
         if h in keys:
             try:
                 if h == focus:
@@ -134,11 +179,15 @@ def status(focus=None, report=lambda i: None, loaded=None):
                     else "Abfrage fehlgeschlagen. Verbindung und FRITZ!OS prüfen."
                 )
                 keys.pop(h, None)
+                if h in stored:
+                    b["paused"] = True
                 item["locked"] = True
         return item
 
     with ThreadPoolExecutor(max_workers=4) as pool:
         items = list(pool.map(read, boxes.items()))
+    if any(b.get("paused") and b["host"] in stored for b in items):
+        save()
     report(7)
     resolve(items)
     global snapshot
@@ -169,8 +218,9 @@ def repeater(row, d):
     )
 
 
-def inspect_target(c, b, req, target):
-    rows = inventory(c, b)
+def inspect_target(c, b, req, target, rows=None):
+    if rows is None:
+        rows = inventory(c, b)
     matches = [r for r in rows if r["UID"] == target["uid"]]
     check(
         len(matches) == 1 and matches[0] == target["row"],
@@ -178,7 +228,9 @@ def inspect_target(c, b, req, target):
     )
     row = matches[0]
     mac = row["mac"].upper()
-    retire = req["op"] == "retire"
+    deleting = req["op"] == "delete"
+    d, ips = details(c, row)
+    retire = deleting and repeater(row, d)
     aliases = macs(row)
     check(
         goodmac(mac)
@@ -195,9 +247,7 @@ def inspect_target(c, b, req, target):
         and row["ip"] not in boxes,
         "Verwaltete Box geschützt.",
     )
-    d, ips = details(c, row)
-    if retire:
-        check(repeater(row, d), "Keine Repeater-Kennung.")
+    if deleting:
         check(not set(ips).intersection(boxes), "Verwaltete Box geschützt.")
     check(
         retire
@@ -268,10 +318,10 @@ def inspect_target(c, b, req, target):
                     "PTR vorhanden oder DNS-Abfrage fehlgeschlagen.",
                 )
             body = {"ip": str(addr), "static_dhcp": "1"}
-    elif op in ("delete", "retire"):
+    elif deleting:
         check(
-            row["active"] == "0" and row["static_dhcp"] == "0",
-            "Aktive Geräte und Reservierungen geschützt.",
+            row["active"] in ("0", "1") and row["static_dhcp"] == "0",
+            "Reservierung zuerst aufheben oder Aktivitätsstatus prüfen.",
         )
         for k in (
             "blocked",
@@ -281,7 +331,7 @@ def inspect_target(c, b, req, target):
             "allow_pcp_and_upnp",
             "manu_name",
         ):
-            if retire and k == "manu_name" and str(d.get(k)) == "1":
+            if k == "manu_name" and str(d.get(k)) == "1":
                 continue
             check(str(d.get(k)) == "0", "Schutz oder unbekannter Wert bei " + k)
         for k in (
@@ -292,7 +342,7 @@ def inspect_target(c, b, req, target):
             "user_UIDs",
             "wlan_UIDs",
         ):
-            if retire and k in ("wlan_UIDs", "nexuspeer_UID", "mesh_UIDs") and k in d:
+            if (k in ("wlan_UIDs", "mesh_UIDs") or (retire and k == "nexuspeer_UID")) and isinstance(d.get(k), (str, list)):
                 continue
             check(
                 k in d and d[k] in ("", []), "Zuordnung oder unbekannter Wert bei " + k
@@ -300,8 +350,7 @@ def inspect_target(c, b, req, target):
         check(
             ("device_deleteable" in flags and str(d["deleteable"]) == "1")
             or (
-                retire
-                and "device_deleteable_with_config_change" in flags
+                "device_deleteable_with_config_change" in flags
                 and str(d["deleteable"]) in ("2", "4")
             ),
             "Profil mit Sonderkonfiguration geschützt.",
@@ -313,7 +362,8 @@ def inspect_target(c, b, req, target):
         before=row,
         ipv4=ips,
         body=body,
-        method="DELETE" if op in ("delete", "retire") else "PUT",
+        method="DELETE" if deleting else "PUT",
+        repeater=retire,
         links={
             k: d.get(k)
             for k in (
@@ -325,7 +375,7 @@ def inspect_target(c, b, req, target):
                 "deleteable",
             )
         }
-        if retire
+        if deleting
         else {},
         flags=flags,
     )
@@ -338,21 +388,51 @@ def change(req, expect=None):
         and len({t["box"] for t in targets}) == len(targets),
         "Zielauswahl prüfen.",
     )
-    check(req["op"] == "name" or len(targets) == 1, "Nur ein Ziel zulässig.")
+    deleting = req["op"] == "delete"
+    check(req["op"] in ("name", "delete") or len(targets) == 1, "Nur ein Ziel zulässig.")
+    if deleting:
+        check(goodmac(req["mac"]), "Ungültige Haupt-MAC.")
+        check(all(h in keys for h in boxes), "Vor dem Löschen alle Boxen entsperren.")
     result = []
     with contextlib.ExitStack() as stack:
         jobs = []
-        for t in targets:
-            h = t["box"]
+        sessions = {}
+        requested = {t["box"]: t for t in targets}
+        check(requested.keys() <= boxes.keys(), "Boxliste geändert. Neu laden.")
+        # Discover missing or unexpected matches even on boxes hidden by the UI filter.
+        for h in (boxes if deleting else requested):
             b = boxes[h]
-            c = stack.enter_context(connect(b, keys[h]))
-            preview = inspect_target(c, b, req, t)
+            t = requested.get(h)
+            try:
+                c = stack.enter_context(connect(b, keys[h]))
+                sessions[h] = c
+                rows = inventory(c, b)
+                if deleting:
+                    hits = [x for x in rows if req["mac"] in macs(x)]
+                    if not hits and t is None:
+                        continue
+                    check(t and hits == [t["row"]] and hits[0]["mac"].upper() == req["mac"],
+                          "Zuordnung fehlt, ist mehrdeutig oder hat sich geändert. Neu laden.")
+                preview = inspect_target(c, b, req, t, rows)
+            except Stop as e:
+                raise Stop(f"{h} · {e}") from None
+            except Exception:
+                raise Stop(f"{h} · Live-Prüfung fehlgeschlagen. Keine Änderung.") from None
             result.append(preview)
             jobs.append((c, b, t, preview))
+        if deleting:
+            # Do not silently drop aliases that identify another profile on a peer.
+            aliases = set().union(*(macs(p["before"]) for p in result)) - {req["mac"]}
+            if aliases:
+                for h, b in boxes.items():
+                    c = sessions[h]
+                    check(not any(x["mac"].upper() != req["mac"] and aliases & macs(x)
+                                  for x in inventory(c, b)), "MAC-Alias auf anderer Box belegt.")
         if expect is None:
             return result
         check(expect == result, "Zustand geändert. Vorschau erneuern.")
         messages = []
+        completed = 0
         for c, b, t, p in jobs:
             try:
                 check(inspect_target(c, b, req, t) == p, "Profil geändert.")
@@ -370,6 +450,7 @@ def change(req, expect=None):
                     )
                     msg = "Zielwerte zurückgelesen"
                 messages.append(b["host"] + " · " + msg)
+                completed += 1
             except Exception as e:
                 messages.append(
                     b["host"]
@@ -378,7 +459,9 @@ def change(req, expect=None):
                     + " Weitere Schritte gestoppt."
                 )
                 break
-    return messages
+    if completed < len(jobs):
+        messages.extend(j[1]["host"] + " · Nicht ausgeführt" for j in jobs[completed+1:])
+    return dict(ok=completed == len(jobs), completed=completed, total=len(jobs), messages=messages)
 
 
 def dispatch(q, report=lambda i: None):
@@ -392,7 +475,7 @@ def dispatch(q, report=lambda i: None):
         if snapshot and now - snapshot[0] < 300:
             return dict(snapshot[1], cached=True, refresh=now - snapshot[0] >= 30)
         return status()
-    if action in ("apply", "lock", "remove", "add", "status"):
+    if action in ("apply", "lock", "remove", "forget", "add", "status"):
         snapshot = None
     if action == "sync_report":
         path = folder / "sync.json"
@@ -411,7 +494,9 @@ def dispatch(q, report=lambda i: None):
     if action == "apply":
         item = plans.pop(q["token"], None)
         check(item, "Vorschau abgelaufen. Erneut prüfen.")
-        return dict(messages=change(item[1], item[2]))
+        if any(p["repeater"] and p["before"]["active"] == "1" for p in item[2]):
+            check(q.get("mesh_confirm") is True, "Aktive Mesh-Verbindung nicht bestätigt.")
+        return change(item[1], item[2])
     h = str(ip(q["host"]))
     if action == "dns":
         check(
@@ -449,15 +534,26 @@ def dispatch(q, report=lambda i: None):
             not any(x != h and v["mac"] == b["mac"] for x, v in boxes.items()),
             "Box bereits vorhanden.",
         )
+        remember = q.get("remember") is True
+        b["shared"] = remember and q.get("shared") is True
+        b["paused"] = False
+        if remember:
+            stored[h] = seal(b, q["password"])
+        else:
+            stored.pop(h, None)
         boxes[h] = b
         keys[h] = q["password"]
         save()
         return status(h, report, loaded)
-    elif action in ("remove", "lock"):
+    elif action in ("remove", "lock", "forget") and h in boxes:
         keys.pop(h, None)
+        boxes[h]["paused"] = True
+        if action != "lock":
+            stored.pop(h, None)
+            boxes[h]["shared"] = False
         if action == "remove":
             boxes.pop(h, None)
-            save()
+        save()
     else:
         raise Stop("Unbekannte Aktion.")
     return status()
