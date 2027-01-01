@@ -252,6 +252,19 @@ def forest(boxes, only=None):
     return dict(nodes=list(nodes.values()), trees=trees, loose=loose)
 
 
+def repeater_identity(row):
+    """Only explicit reciprocal lists qualify for the offline fallback."""
+    label = (row["friendly_name"] or row["name"]).strip().casefold()
+    if not row["ip"] or not re.search(r"(?:^|[- ])rpt[-_ ]?\d+|repeater", label):
+        return None
+    primary = key(row["mac"])
+    members = frozenset(key(m) for m in row["maclist"].split(","))
+    if (not primary or primary not in members or len(members) < 2 or "" in members
+            or any(int(m[:2], 16) & 1 for m in members)):
+        return None
+    return row["ip"], label, members
+
+
 def mac_findings(items):
     """Compare reported addresses without changing rows used for write verification."""
     profiles = []
@@ -260,6 +273,7 @@ def mac_findings(items):
     mesh = defaultdict(set)
     for box in items:
         box["mac_notes"] = {}
+        box["repeater_groups"] = {}
         box["mesh_peers"] = defaultdict(list)
         if box.get("locked"):
             continue
@@ -296,10 +310,37 @@ def mac_findings(items):
         device = r["friendly_name"] or r["name"] or r["UID"]
         return f'{b["name"]} / {device} ({r["ip"] or "ohne IP"}, {r["UID"]}, Haupt-MAC {fmt(primary) or "fehlt"})'
 
+    # Group only a complete, uncontested identity across distinct boxes.
+    candidates = defaultdict(set)
+    merged = {}
+    for i, (_, row, _, _) in enumerate(profiles):
+        signature = repeater_identity(row)
+        if signature:
+            candidates[signature].add(i)
+    for (ip, _, members), ids in candidates.items():
+        mains = {profiles[i][2] for i in ids}
+        if len(mains) < 2 or len({id(profiles[i][0]) for i in ids}) != len(ids):
+            continue
+        if any(set(owners[m]) != ids for m in members):
+            continue
+        if any(r["ip"] == ip and i not in ids for i, (_, r, _, _) in enumerate(profiles)):
+            continue
+        if any(not mains <= node for m in mains for node in mesh[m]):
+            continue
+        for i in ids:
+            box, row, primary, _ = profiles[i]
+            merged[i] = min(mains)
+            box["repeater_groups"][row["UID"]] = merged[i]
+            box["mesh_peers"][row["UID"]] = sorted(mains - {primary})
+            note(i, "Mehrere Schnittstellen desselben Repeaters",
+                 "IP, Name und MAC-Listen stimmen überein. Die Boxen verwenden verschiedene Haupt-MACs. Beide Profile bleiben erhalten.", "mesh")
+
     # Also match disjoint interface lists when a mesh node identifies both.
     def interfaces(i, j):
         b, x, m, a = profiles[i]
         c, y, n, d = profiles[j]
+        if i != j and i in merged and merged[i] == merged.get(j):
+            return True
         return (b is not c and m and n and m != n and x["ip"] and x["ip"] == y["ip"]
                 and any(a | d <= node for node in mesh.get(m, ()))
                 and all(all(m in node and n in node for node in mesh[k]) for k in (m, n))
@@ -315,6 +356,8 @@ def mac_findings(items):
             note(i, "Haupt-MAC fehlt oder ist ungültig", "Keine eindeutige Zuordnung möglich.")
         peers = by_main.get(primary, [])
         confirmed = primary and any(addresses <= node for node in mesh.get(primary, ()))
+        if i in merged:
+            continue
         if confirmed and (len(addresses) > 1 or any(len(n) > 1 for n in mesh[primary])):
             note(i, "Mesh-Schnittstellen", "Bei WLAN-Repeatern können die Boxen unterschiedliche MAC-Adressen für 2,4 und 5 GHz melden. Die Adressen gehören laut Mesh zum selben Gerät. Kein Handlungsbedarf für diese Schnittstellen.", "mesh")
         if len(peers) > 1:

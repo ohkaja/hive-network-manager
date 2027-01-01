@@ -1,5 +1,5 @@
 import contextlib
-from topology import views
+from topology import views, repeater_identity
 import ipaddress
 import json
 import os
@@ -112,7 +112,7 @@ def index():
 
 @app.get("/{asset}")
 def files(asset: str):
-    if asset in ("ui.js", "style.css"):
+    if asset in ("ui.js", "style.css", "icon.png"):
         return FileResponse(asset)
     return JSONResponse({}, 404)
 
@@ -422,6 +422,16 @@ def change(req, expect=None):
     if deleting:
         check(goodmac(req["mac"]), "Ungültige Haupt-MAC.")
         check(all(h in keys for h in boxes), "Vor dem Löschen alle Boxen entsperren.")
+    mixed = deleting and len({t["row"]["mac"].upper() for t in targets}) > 1
+    if mixed:
+        signature = repeater_identity(targets[0]["row"])
+        check(signature and req["mac"] in {t["row"]["mac"].upper() for t in targets}
+              and all(repeater_identity(t["row"]) == signature for t in targets),
+              "Unterschiedliche Geräteprofile. Zuordnung prüfen.")
+
+    def target_request(t):
+        return dict(req, mac=t["row"]["mac"].upper()) if mixed else req
+
     result = []
     with contextlib.ExitStack() as stack:
         jobs = []
@@ -439,12 +449,16 @@ def change(req, expect=None):
                 sessions[h] = c
                 rows = inventory(c, b)
                 if deleting:
+                    if mixed:
+                        check(not any((x["ip"] == signature[0] or macs(x) & macs(targets[0]["row"]))
+                                      and (not t or x != t["row"]) for x in rows),
+                              "Konkurrierendes Repeaterprofil.")
                     hits = [x for x in rows if req["mac"] in macs(x)]
                     if not hits and t is None:
                         continue
-                    check(t and hits == [t["row"]] and hits[0]["mac"].upper() == req["mac"],
+                    check(t and hits == [t["row"]] and hits[0]["mac"].upper() == target_request(t)["mac"],
                           "Zuordnung fehlt, ist mehrdeutig oder hat sich geändert. Neu laden.")
-                preview = inspect_target(c, b, req, t, rows)
+                preview = inspect_target(c, b, target_request(t), t, rows)
             except Stop as e:
                 raise Stop(f"{h} · {e}") from None
             except Exception:
@@ -457,7 +471,7 @@ def change(req, expect=None):
             if aliases:
                 for h, b in boxes.items():
                     c = sessions[h]
-                    check(not any(x["mac"].upper() != req["mac"] and aliases & macs(x)
+                    check(not any(x != requested.get(h, {}).get("row") and aliases & macs(x)
                                   for x in inventory(c, b)), "MAC-Alias auf anderer Box belegt.")
         if expect is None:
             return result
@@ -466,7 +480,7 @@ def change(req, expect=None):
         completed = 0
         for c, b, t, p in jobs:
             try:
-                check(inspect_target(c, b, req, t) == p, "Profil geändert.")
+                check(inspect_target(c, b, target_request(t), t) == p, "Profil geändert.")
                 if not demo:
                     with (folder / "journal.jsonl").open("a", encoding="utf8") as f:
                         f.write(json.dumps(dict(time=time.time(), plan=p)) + "\n")

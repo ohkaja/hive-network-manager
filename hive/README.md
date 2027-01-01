@@ -1,4 +1,4 @@
-# HIF!E Manager 0.7.0 · Beta
+# HIF!E Manager 0.7.1 · Beta
 
 Lokale Weboberfläche für eine oder mehrere FRITZ!Boxen im gleichen Heimnetz. Die App startet ohne vorkonfigurierte Zugangsdaten. Der automatische Namensabgleich erfordert eine separat eingerichtete HA-Automation.
 
@@ -21,9 +21,9 @@ Alternativ im Ordner hive eine virtuelle Python-Umgebung anlegen, requirements.t
 ## Bedienung
 
 - FRITZ!Box-Verwaltung zeigt die erkannte Rolle pro Box. Die Mesh-Rolle stammt aus der Mesh-Liste per TR-064, zugeordnet über die eigene MAC. DHCP und Bereich stammen aus LANHostConfigManagement/GetInfo. Eine A-Antwort für fritz.box auf UDP 53 aktiviert die DNS-Prüfung. Das belegt keine DNS-Autorität und sagt nichts über den tatsächlich vom Client genutzten Resolver aus.
-- Netzwerkverwaltung gruppiert nach Haupt-MAC. Ein Zeilenklick öffnet den Vergleich. Quellnamen übernehmen, Zielboxen markieren und Vorschau prüfen. Der Auswahlkreis bestimmt die Namensquelle. Die Häkchen bestimmen die Zielboxen. Eine Texteingabe aktiviert den eigenen Namen. „Prüfen“ zeigt die IPv4-Liste und fragt bei geeigneten Namen A und PTR direkt bei den antwortenden Boxen ab.
+- Die Netzwerkverwaltung gruppiert nach Haupt-MAC. Bei Repeatern mit identischen MAC-Listen, gegenseitig enthaltenen Haupt-MACs, gleichem Namen und gleicher IP kann ein Eintrag mehrere Haupt-MACs vertreten, falls keine weiteren Profile konkurrieren. Die ursprünglichen Profile bleiben getrennt gespeichert. Ein Zeilenklick öffnet den Vergleich. Quellnamen übernehmen, Zielboxen markieren und Vorschau prüfen. Der Auswahlkreis bestimmt die Namensquelle. Die Häkchen bestimmen die Zielboxen. Eine Texteingabe aktiviert den eigenen Namen. „Prüfen“ zeigt die IPv4-Liste und fragt bei geeigneten Namen A und PTR direkt bei den antwortenden Boxen ab.
 - DHCP-Verwaltung listet static_dhcp=1 und die aktuell gemeldete Geräte-IP. Dieser Wert kann von der gespeicherten Reservierungsadresse abweichen. „+ Reservierung“ funktioniert für bekannte Geräte mit eindeutiger IPv4. Fremde Haupt-IP, gemeldete reservierte Zieladressen und PTR-Treffer sperren einen IP-Wechsel. Offline-Geräte oder statische IPs ohne DNS-Eintrag können unerkannt bleiben. Adressplan prüfen. Bei DHCP-Änderungen den nächsten Bezug am Gerät kontrollieren.
-- Die sechs Filter zählen Geräte nach Haupt-MAC im aktuellen Such- und Boxfilter. IP-Konflikte umfassen verschiedene gemeldete IPs derselben MAC und dieselbe IP bei verschiedenen Haupt-MACs. MAC-Konflikte zeigen widersprüchliche Zuordnungen zu mehreren Profilen. Reihenfolge und doppelte Adressen bleiben beim Vergleich unberücksichtigt. Unterschiedliche MAC-Listen sind Hinweise. Bei abweichenden Haupt-MACs auf verschiedenen Boxen berücksichtigt die App explizite Schnittstellen desselben Mesh-Knotens mit gleicher IP. „Prüfen“ zeigt die Befunde und Empfehlungen. Historische Nebenadressen sind erst in der Detailprüfung verfügbar.
+- Die sechs Filter zählen logische Geräte im aktuellen Such- und Boxfilter. IP-Konflikte umfassen verschiedene gemeldete IPs derselben MAC und dieselbe IP bei verschiedenen Haupt-MACs. MAC-Konflikte zeigen widersprüchliche Zuordnungen zu mehreren Profilen. Reihenfolge und doppelte Adressen bleiben beim Vergleich unberücksichtigt. Unterschiedliche MAC-Listen sind Hinweise. Bei abweichenden Haupt-MACs auf verschiedenen Boxen berücksichtigt die App explizite Schnittstellen desselben Mesh-Knotens mit gleicher IP. „Prüfen“ zeigt die Befunde und Empfehlungen. Historische Nebenadressen sind erst in der Detailprüfung verfügbar.
 
 ## Betrieb und Grenzen
 

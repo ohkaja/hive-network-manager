@@ -50,6 +50,25 @@ class Cases(unittest.TestCase):
             )
         )
 
+    def test_repeater_across_boxes(self):
+        for j, b in enumerate((self.a, self.b)):
+            d = simulation.db[b["host"]]["landevice" + str(j+1) + "03"]
+            aliases = ["02:00:00:00:AB:01", "02:00:00:00:AB:02"]
+            d.update(name="RPT-9", friendly_name="RPT-9", mac=aliases[j],
+                     maclist=",".join(aliases), nexuspeer_UID="nexuspeer9")
+        def plan():
+            return self.preview(3, "delete", main.status()["boxes"])["token"]
+        token = plan()
+        self.assertRaises(Stop, main.dispatch, dict(action="apply",token=token))
+        with patch.dict(d, {"static_dhcp":"1"}):
+            self.assertRaises(Stop, plan)
+        with patch.dict(d, {"maclist":aliases[1]}):
+            self.assertRaises(Stop, plan)
+        with patch.dict(d, {"name":"Other", "friendly_name":"Other"}):
+            self.assertRaises(Stop, plan)
+        response=main.dispatch(dict(action="apply",token=plan(),mesh_confirm=True))
+        self.assertEqual(response["completed"],2)
+
     def test_retire(self):
         d = simulation.db[self.b["host"]]["landevice206"]
         d.update(
@@ -299,6 +318,23 @@ class MacTests(unittest.TestCase):
         mac_findings(self.boxes)
         return [text for b in self.boxes for notes in b["mac_notes"].values()
                 for _, text, group in notes if group == kind]
+
+    def test_repeater_without_topology(self):
+        self.b.update(mac=self.addresses[1], maclist=",".join(reversed(self.addresses)))
+        self.assertFalse(self.notes("mac"))
+        self.assertEqual(len(self.notes("mesh")),2)
+        self.assertEqual(len({k for b in self.boxes for k in b["repeater_groups"].values()}),1)
+        for override in (dict(ip="192.168.10.81"), dict(friendly_name="Other"),
+                         dict(maclist=",".join(self.addresses[:-1]))):
+            with patch.dict(self.b,override):
+                self.assertTrue(self.notes("mac"))
+                self.assertFalse(self.boxes[0]["repeater_groups"])
+        for mac in (self.addresses[-1], "02:00:00:01:AB:99"):
+            self.boxes[1]["rows"].append(dict(self.a, UID="extra", mac=mac, maclist="",
+                ip=self.a["ip"] if mac not in self.addresses else "192.168.10.90"))
+            self.assertTrue(self.notes("mac"))
+            self.assertFalse(self.boxes[0]["repeater_groups"])
+            self.boxes[1]["rows"].pop()
 
     def test_equal_lists(self):
         self.b["maclist"] = ",".join(reversed(self.addresses * 2)).lower().replace(":", "-")

@@ -4,6 +4,10 @@ Die Seitenleiste öffnet die Verwaltung über Ingress. Für die interaktive Verw
 
 ## Profile und DHCP
 
+Die Boxübersicht zeigt rechts die Aktionen. Der Stift öffnet den Zugang, der Papierkorb entfernt eine Box nach Bestätigung aus der App. Das Drei-Punkte-Menü enthält verfügbare Aktionen zum Sperren und Löschen des Zugangs. Ein grauer Punkt kann auch eine gesperrte Box bedeuten. Unter „Details“ stehen weitere Angaben.
+
+Bei mehreren DHCP-Servern zuerst die Box wählen. Der Dialog zeigt die zuständige Box. Zusammengefasste Repeater behalten die Haupt-MAC und Profil-ID jeder Box. Beim Entfernen eines Repeaters gelten die Schutzprüfungen für jedes einzelne Profil.
+
 Die sechs Filter unter Netzwerkverwaltung ersetzen Informationen. Zeile anklicken und „Prüfen“ für Hinweise öffnen. Der Papierkorb im Netzwerk entfernt das Profil auch aktiver Geräte auf allen verwalteten Boxen, auf denen es eindeutig vorhanden ist. Eine Boxauswahl im Filter schränkt die Löschung nicht ein. Alle Boxen vorher sichern und entsperren. Namen und Mesh-Kopplungen können verloren gehen. Keine automatische Rücknahme. Bei Teilfehlern die Details vor „Verstanden“ lesen.
 
 Unter DHCP hebt „Reservierung aufheben“ im Bearbeitungsdialog oder der Papierkorb nur die Reservierung der betreffenden Box auf.

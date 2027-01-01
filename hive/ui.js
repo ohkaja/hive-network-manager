@@ -174,7 +174,7 @@ function load(data) {
     const map = new Map();
     issues = []
     rows.forEach(r => {
-        let k = macKey(r.mac) || 'unknown' + r.i
+        let k = boxes[r.b].repeater_groups?.[r.UID] || macKey(r.mac) || 'unknown' + r.i
         if (!map.has(k)) map.set(k, [])
         map.get(k).push(r)
     })
@@ -182,6 +182,8 @@ function load(data) {
         numeric: true
     }))
     for (let g of groups) {
+        if(g.some(x=>boxes[x.b].repeater_groups?.[x.UID]))
+            g.sort((x,y)=>Number(boxes[y.b].mesh==='Mesh-Master')-Number(boxes[x.b].mesh==='Mesh-Master'))
         let r = g[0]
         if (new Set(g.map(x => name(x).toLowerCase())).size > 1) issues.push([r, 'Abweichende Namen', 'Namen vergleichen und Zielboxen auswählen.', 'diff'])
         if (new Set(g.map(x => x.ip).filter(Boolean)).size > 1) issues.push([r, 'Verschiedene IP-Adressen', 'Gerätedetails und DHCP-Zuordnung vergleichen.', 'ip'])
@@ -205,12 +207,38 @@ function badges(b) {
         (b.dns?.length?'<span title="DNS-Anfrage an diese Box beantwortet">'+pill('DNS','service')+'</span>':pill('DNS unbestätigt'))
 }
 
-function boxActions(b,i){
-    if(demo)return ''
-    return (b.remembered?'<small>Zugang gespeichert'+(b.paused?' · pausiert':b.shared?' · auch für Automationen':'')+'</small>':'')+
-        '<div class="line">'+btn('login',b.locked?'Anmelden':'Zugang ändern',i)+
-        (b.locked?'':btn('lock','Sperren',i))+(b.remembered?btn('forget','Zugang löschen',i,'danger'):'')+btn('remove','Box entfernen',i,'danger')+'</div>'
+const strokes={
+    login:'M4 16 15 5l4 4L8 20l-5 1z M15 5l2-2a2 2 0 0 1 3 0l1 1a2 2 0 0 1 0 3l-2 2',
+    remove:'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',
+    more:'M5 12h.1M12 12h.1M19 12h.1'
 }
+function tool(a,label,i){
+    return '<button type="button" class="boxTool" data-act="'+a+'" data-id="'+i+'" aria-label="'+label+'" title="'+label+'"'+
+        (a==='more'?' aria-expanded="false" aria-controls="more'+i+'"':'')+'><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(a==='more'?3.5:1.8)+'" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+strokes[a]+'"/></svg></button>'
+}
+function boxCard(b,i){
+    const online=!b.locked&&!b.error, status=online?'Online':'Offline oder gesperrt'
+    const extra=(b.locked?'':btn('lock','Sperren',i))+(b.remembered?btn('forget','Zugang löschen',i,'danger'):'')
+    const actions=demo?'':'<div class="boxTools">'+tool('login',b.locked?'Anmelden':'Zugang ändern',i)+tool('remove','Box entfernen',i)+
+        (extra?tool('more','Weitere Aktionen',i)+'<div class="boxMenu" id="more'+i+'" hidden>'+extra+'</div>':'')+'</div>'
+    const info=online?facts([['Geräteprofile',String(b.rows.length)],['Reservierungen',String(b.rows.filter(reserved).length)],
+        ...(b.dhcp&&b.pool?[['DHCP-Bereich',b.pool]]:[]),['DNS laut TR-064',b.servers||'Unbekannt'],['Mesh-Erkennung',b.mesh_source]]):''
+    return '<article class="card routerCard"><div class="routerTop"><span class="dot '+(online?'up':'down')+'" role="img" aria-label="'+status+'" title="'+status+'"></span>'+
+        '<h2>'+esc(b.name||b.host)+'</h2>'+actions+'</div><div class="boxTitle">'+badges(b)+'</div>'+
+        '<div class="routerMeta"><span>'+esc(b.host)+'</span> · <span>'+esc(b.mac)+'</span> <span>'+esc([b.model,b.firmware].filter(Boolean).join(' '))+'</span></div>'+
+        '<details class="boxDetails"><summary>Details</summary>'+info+
+        (demo?'':'<small>'+(b.remembered?'Zugang gespeichert'+(b.paused?' · pausiert':b.shared?' · auch für Automationen':''):'Zugang nicht gespeichert')+'</small>')+
+        (b.locked?'<p>'+esc(b.error||'Bitte anmelden.')+'</p>':'')+(b.warnings||[]).map(x=>'<div class="warn">'+esc(x)+'</div>').join('')+'</details></article>'
+}
+function closeMenus(focus=false){
+    for(const button of document.querySelectorAll('.boxTool[aria-expanded=true]')){
+        button.setAttribute('aria-expanded','false')
+        document.getElementById(button.getAttribute('aria-controls')).hidden=true
+        if(focus)button.focus()
+    }
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenus(true)})
+document.addEventListener('focusin',e=>{if(!e.target.closest('.boxTools'))closeMenus()})
 
 function render() {
     $('nav').innerHTML = pages.map((t, i) => '<button data-act="page" data-id="' + i + '" class="' + (page === i ? 'on' : '') + '">' + icon(i) + t + '</button>').join('')
@@ -224,7 +252,7 @@ function render() {
     if (page === 0) {
         if(assistant)s+=syncCard()
         if (!boxes.length) s += '<div class="card"><h2>Erste Box einrichten</h2><p>Lokale IPv4-Adresse und FRITZ!Box-Benutzer eingeben. Für die Rollenerkennung den Zugriff für Anwendungen über TR-064 aktivieren.</p>Ohne gespeicherten Zugang nach jedem Neustart erneut anmelden.</div>'
-        s += '<div class="grid">' + boxes.map((b, i) => '<div class="card"><div class="boxTitle"><h2>' + esc(b.name) + '</h2>' + badges(b) + '</div><p>' + esc(b.host) + ' · ' + esc(b.mac) + '</p>' + (b.locked ? esc(b.error || 'Bitte anmelden.') : esc(b.model) + ' ' + esc(b.firmware) + '<small class="connected">Verbunden</small>' + b.rows.length + ' Profile · ' + b.rows.filter(reserved).length + ' Reservierungen' + (b.dhcp && b.pool ? '<small>DHCP-Bereich · ' + esc(b.pool) + '</small>' : '') + '<small>DNS laut TR-064 · ' + esc(b.servers || 'unbekannt') + '</small>' + (b.mesh_source?'<small>Mesh-Erkennung · '+esc(b.mesh_source)+'</small>':'') + b.warnings.map(x => '<div class="warn">' + esc(x) + '</div>').join('')) + boxActions(b,i) + '</div>').join('') + '</div>'
+        s += '<div class="grid routers">'+boxes.map(boxCard).join('')+'</div>'
     } else {
         if(page===1)s+='<div class="stats">'+labels.map((t,i)=>'<button data-act="stat" data-id="'+i+'"><b>0</b><small>'+t+'</small></button>').join('')+'</div>'
         if (page === 2 && !dhcp.length) s += '<div class="warn">Kein bestätigter DHCP-Server. TR-064 und Box-Anmeldung prüfen.</div>'
@@ -276,12 +304,13 @@ function list() {
             el.querySelector('b').textContent=counts[i]
         })
     } else if(page===2) {
-        head=['Gemeldete IP / MAC','Gerät','Box','Status','']
+        head=['Gerät','IP','MAC','Status','']
         for(const r of rows.filter(reserved).filter(ok)){
             const canEdit=boxes[r.b].dhcp===true
-            addRow(r,live(r),canEdit?'reserve':'detail',[info(r),esc(name(r)),esc(boxes[r.b].name)],canEdit)
+            addRow(r,live(r),canEdit?'reserve':'detail',['<b>'+esc(name(r))+'</b>',esc(r.ip||'Ohne IP'),'<span class="mono">'+esc(r.mac)+'</span>'],canEdit)
         }
     }
+    $('#list').className=page===1?'network':'leases'
     $('#list').innerHTML=body.length?'<div class="sheet"><table><thead><tr>'+head.map(t=>'<th>'+esc(t)+'</th>').join('')+'</tr></thead><tbody>'+body.join('')+'</tbody></table></div><small>'+body.length+' Einträge</small>':'<div class="card">Keine passenden Einträge.</div>'
 }
 
@@ -448,12 +477,14 @@ async function action(a, i) {
         const conflict=issues.some(([x,,,kind])=>kind==='mac'&&g.includes(x))
         const checkBtn=btn('detail',conflict?'MAC-Konflikt prüfen':'Prüfen',r.i)+deleteButton(r)
         if(g.some(protectedDevice)){
-            modal('Infrastruktur · '+name(r),g.map(tile).join('')+'<p>Namensänderung für dieses Infrastrukturprofil gesperrt.</p>'+checkBtn)
+            const joined=new Set(g.map(x=>macKey(x.mac))).size>1
+            const caption=joined?'<div class="finding neutral">Mehrere Schnittstellen desselben Mesh-Geräts erkannt.</div>':''
+            modal('Infrastruktur · '+name(r),caption+g.map(tile).join('')+'<p>Namensänderung für dieses Infrastrukturprofil gesperrt.</p>'+checkBtn)
             return
         }
         const names=g.map((x,j)=>'<label class="choice"><input type="radio" name="source" value="'+x.i+'" '+(j===0?'checked':'')+'><span>'+esc(name(x))+'<small>'+esc(boxes[x.b].name)+' · '+esc(x.ip)+'</small></span></label>').join('')
         const targets=g.map(x=>'<label class="choice"><input type="checkbox" name="target" value="'+x.i+'" '+(g.length===1?'checked':'')+'>'+esc(boxes[x.b].name)+'</label>').join('')
-        modal('Namen abgleichen','<div class="bar line"><span>'+esc(r.mac)+'</span>'+checkBtn+'</div><h3>Welchen Namen übernehmen?</h3>'+names+'<label class="choice"><input type="radio" name="source" value="manual">Eigener Name</label>'+field('Neuer Name','value',name(g[0]))+'<h3>Auf diesen Boxen ändern</h3>'+targets,'Vorschau',f=>{
+        modal('Namen abgleichen','<div class="bar line"><span>'+esc(r.ip||'Ohne IP')+' · '+esc(r.mac)+'</span>'+checkBtn+'</div><h3>Welchen Namen übernehmen?</h3>'+names+'<label class="choice"><input type="radio" name="source" value="manual">Eigener Name</label>'+field('Neuer Name','value',name(g[0]))+'<h3>Auf diesen Boxen ändern</h3>'+targets,'Vorschau',f=>{
             const selected=f.getAll('target').map(v=>rows[Number(v)])
             if(!selected.length)throw Error('Mindestens eine Zielbox auswählen.')
             return preview('name',selected,f.get('value'))
@@ -466,10 +497,17 @@ async function action(a, i) {
         })
         return
     }
-    if (a === 'new' || a === 'reserve') {
-        const valid = a === 'new' ? rows.filter(x => boxes[x.b].dhcp === true && x.static_dhcp === '0' && x.ip && !boxes.some(b => b.mac === x.mac.toUpperCase())) : [r]
+    if (a === 'new' || a === 'new-on' || a === 'reserve') {
+        const servers=boxes.map((box,j)=>j).filter(j=>!boxes[j].locked&&boxes[j].dhcp===true)
+        if(a==='new'&&servers.length>1){
+            return modal('DHCP-Server auswählen','<div class="serverList">'+servers.map(j=>btn('new-on',boxes[j].name+' · '+boxes[j].host,j)).join('')+'</div>')
+        }
+        const server=a==='reserve'?r.b:a==='new-on'?i:servers[0]
+        if(!servers.includes(server))throw Error('Kein bestätigter DHCP-Server.')
+        const title='DHCP-Reservierung auf '+boxes[server].name
+        const valid = a !== 'reserve' ? rows.filter(x => x.b===server && x.static_dhcp === '0' && x.ip && !boxes.some(b => b.mac === x.mac.toUpperCase())) : [r]
         if (!valid.length) throw Error('Kein erkanntes Gerät mit IPv4 verfügbar.')
-        modal('DHCP-Reservierung', '<label>Erkanntes Gerät<select name="device">' + valid.map(x => '<option value="' + x.i + '">' + esc(boxes[x.b].name + ' · ' + name(x) + ' · ' + x.ip + ' · ' + x.mac) + '</option>').join('') + '</select></label>' + field('Gewünschte IPv4-Adresse', 'value', valid[0].ip) + '<small>Die aktuelle Geräte-IP kann vom gespeicherten DHCP-Wert abweichen. Der Client muss DHCP verwenden.</small>'+(a==='reserve'?'<div class="line">'+btn('release','Reservierung aufheben',r.i,'danger')+'</div>':''), 'Vorschau', f => preview('reserve', [rows[Number(f.get('device'))]], f.get('value').trim()))
+        modal(title, '<label>Erkanntes Gerät<select name="device">' + valid.map(x => '<option value="' + x.i + '">' + esc(name(x) + ' · ' + x.ip + ' · ' + x.mac) + '</option>').join('') + '</select></label>' + field('Gewünschte IPv4-Adresse', 'value', valid[0].ip) + '<small>Die aktuelle Geräte-IP kann vom gespeicherten DHCP-Wert abweichen. Der Client muss DHCP verwenden.</small>'+(a==='reserve'?'<div class="line">'+btn('release','Reservierung aufheben',r.i,'danger')+'</div>':''), 'Vorschau', f => preview('reserve', [rows[Number(f.get('device'))]], f.get('value').trim()))
         $('[name=device]').onchange = e => {
             $('[name=value]').value = rows[Number(e.target.value)].ip
         };
@@ -488,7 +526,7 @@ async function action(a, i) {
         if(sameAliases)html+='<div class="finding neutral">Übereinstimmende MAC-Listen · '+normalized[0].split(',').length+' Adressen einschließlich Haupt-MAC</div>'
         for (let x of group) {
             html+='<article class="check"><div class="bar"><h3>'+esc(boxes[x.b].name)+'</h3>'+pill(live(x)?'Aktiv':'Inaktiv',live(x)?'green':'')+'</div><strong>'+esc(name(x))+'</strong>'
-            html+=facts([['Aktuelle IP',x.ip],['Reservierung',reserved(x)?'Ja':'Nein']])
+            html+=facts([['Haupt-MAC',x.mac],['Aktuelle IP',x.ip],['Reservierung',reserved(x)?'Ja':'Nein']])
             try {
                 const d = await api('detail', {
                     host: boxes[x.b].host,
@@ -516,7 +554,7 @@ async function action(a, i) {
             html+='</article>'
         }
         if(!settings.read_only&&!group.some(protectedDevice))html+=btn('backedit',draft?'Zurück zur Bearbeitung':'Namen bearbeiten',r.i)
-        modal('Geräteprüfung',html+' '+deleteButton(r))
+        modal(page===2?'DHCP-Reservierung auf '+boxes[r.b].name:'Geräteprüfung',html+' '+deleteButton(r))
         const back=$('[data-act=backedit]')
         if(back)back.onclick=async e=>{
             e.stopPropagation()
@@ -535,6 +573,15 @@ document.addEventListener('keydown',e=>{
 })
 document.addEventListener('click', e => {
     const el = e.target.closest('[data-act]');
+    const open=el?.getAttribute('aria-expanded')==='true'
+    closeMenus()
+    if(el?.dataset.act==='more'){
+        if(!open){
+            document.getElementById(el.getAttribute('aria-controls')).hidden=false
+            el.setAttribute('aria-expanded','true')
+        }
+        return
+    }
     if (el) run(() => action(el.dataset.act, Number(el.dataset.id)))
 })
 $('form').onsubmit = e => {

@@ -1,3 +1,10 @@
+## 0.7.1
+
+- Neues Rettungsring-Icon für Home Assistant und die Kopfzeile.
+- Die Boxübersicht zeigt Verbindungsstatus, Aktionen, Rollen und Systemdaten. Unter „Details“ stehen die weiteren Angaben. Sperren und Zugang löschen sind im Drei-Punkte-Menü.
+- Die Netzwerkliste fasst Repeater mit übereinstimmendem Namen, gleicher IP und identischen, gegenseitigen MAC-Listen ohne konkurrierende Profile auch bei fehlender Mesh-Topologie zusammen. Die Geräteprüfung zeigt die Haupt-MAC je Box.
+- Auf dem Smartphone bleiben Gerätename, MAC, Status und verfügbare Aktionen sichtbar. DHCP zeigt zusätzlich die IP. Die Box steht im Dialog. Bei mehreren DHCP-Servern wird beim Anlegen zuerst die Box gewählt.
+
 ## 0.7.0
 
 - Auf schmalen Bildschirmen zeigen Netzwerk und DHCP Gerätekarten mit direkt erreichbarem Papierkorb.
