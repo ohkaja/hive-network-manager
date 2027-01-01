@@ -1,3 +1,10 @@
+## 0.9.1
+
+Die App-Konfiguration enthält die beiden Abschnitte „FRITZ!Box-Konfiguration“ und „Backupeinstellungen“. Vor dem Update die bisherigen Optionen sichern und anschließend beide Abschnitte kontrollieren.
+
+- Für neue Sicherungen genügen acht Zeichen im Sicherungskennwort. Vorhandene Dateien behalten ihr ursprüngliches Kennwort.
+- Auf der Sicherungsseite liegen 16 Pixel zwischen der letzten Boxkarte und der App-Konfiguration.
+
 ## 0.9.0
 
 - Neuer Bereich „Sicherungen“ in Home Assistant mit manuellen und zeitgesteuerten FRITZ!Box-Konfigurationsexporten.

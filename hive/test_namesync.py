@@ -35,6 +35,26 @@ class SyncTests(unittest.TestCase):
     def job(self, **params):
         return namesync.process(main, dict(self.cmd, **params))
 
+    def test_grouped_options(self):
+        opts = dict(fritzbox=dict(accounts=self.accounts, read_only=True, max_changes=5,
+                                  allow_auto_apply=True, fixed_source=self.src),
+                    backup=dict(backup_password="testOnly", backup_hours=7, backup_keep=3,
+                                backup_storage="share", backup_max_age=9))
+        path = main.folder / "options.json"
+        path.write_text(json.dumps(opts))
+        with patch.object(main, "ha", True):
+            self.assertTrue(main.policy()["read_only"])
+            self.assertNotIn("accounts", main.policy())
+            self.assertNotIn("backup_password", main.policy())
+        self.assertIn("Nur-Lese", self.job()["error"])
+        self.assertFalse(self.job(mode="preview")["error"])
+        self.assertEqual(main.archive().config(), dict(ready=True, path="/share/HIFE/Backups",
+                                                       age=9, interval=7, keep=3))
+        opts["backup"]["backup_password"] = ""
+        opts["backup_password"] = "previous"
+        path.write_text(json.dumps(opts))
+        self.assertFalse(main.archive().config()["ready"])
+
     def test_shared_login_opt_in(self):
         self.accounts.pop()
         self.save()

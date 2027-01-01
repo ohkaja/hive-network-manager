@@ -114,7 +114,7 @@ class Store:
 
     def config(self):
         return dict(path=str(self.root), interval=self.interval, keep=self.keep,
-                    age=self.age, ready=len(self.password) >= 12)
+                    age=self.age, ready=len(self.password) >= 8)
 
     def metadata(self, b):
         key = b["mac"].replace(":", "").upper()

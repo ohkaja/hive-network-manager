@@ -260,3 +260,4 @@ dialog:has(.check){width:min(720px,96vw)}
 .archiveCard .boxTool{color:#ae2727}
 .finger,.archiveCard,.card small{overflow-wrap:anywhere}
 .boxMenu{width:min(230px,75vw)}
+.grid.routers + .backupOptions{margin-top:16px}

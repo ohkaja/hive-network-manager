@@ -159,10 +159,31 @@ def inventory(c, b):
     return rows
 
 
+def app_options():
+    """Read HA option groups and still accept flat files from older versions."""
+    raw = json.loads((folder / "options.json").read_bytes())
+    result = {}
+    groups = {
+        "fritzbox": ("allowed_boxes", "read_only", "accounts", "fixed_source",
+                     "allowed_directions", "allow_auto_apply", "max_changes"),
+        "backup": ("backup_password", "backup_storage", "backup_hours",
+                   "backup_keep", "backup_max_age"),
+    }
+    for section, fields in groups.items():
+        values = raw.get(section, raw)
+        check(isinstance(values, dict), "App-Konfiguration prüfen.")
+        for key in fields:
+            if key in values:
+                result[key] = values[key]
+            elif key in raw:
+                result[key] = raw[key]
+    return result
+
+
 def policy():
     if not ha:
         return {}
-    options = json.loads((folder / "options.json").read_text(encoding="utf8"))
+    options = app_options()
     return {k: options[k] for k in ("allowed_boxes", "allowed_directions", "read_only",
             "allow_auto_apply", "max_changes", "fixed_source") if k in options}
 
@@ -592,7 +613,7 @@ def change(req, expect=None):
 
 
 def archive():
-    return backups.Store(folder, json.loads((folder / "options.json").read_bytes()))
+    return backups.Store(folder, app_options())
 
 
 def backup_info(store, b):
@@ -605,7 +626,7 @@ def make_backup(store, b):
     global snapshot
     h = b["host"]
     check(h in keys and allowed(h, policy()), "Box gesperrt oder nicht freigegeben.")
-    check(store.config()["ready"], "Sicherungskennwort in den App-Optionen setzen (mindestens 12 Zeichen).")
+    check(store.config()["ready"], "Sicherungskennwort in den App-Optionen setzen (mindestens 8 Zeichen).")
     check(b.get("backup_pin"), "Zertifikat zuerst bestätigen.")
     snapshot = None
     b["backup_attempt"] = int(time.time())
@@ -672,7 +693,7 @@ def backup_action(q):
         save()
     else:
         check(h in keys and allowed(h, policy()), "Box gesperrt oder nicht freigegeben.")
-        check(store.config()["ready"], "Sicherungskennwort in der App-Konfiguration setzen (mindestens 12 Zeichen).")
+        check(store.config()["ready"], "Sicherungskennwort in der App-Konfiguration setzen (mindestens 8 Zeichen).")
         if action == "backup_probe":
             try:
                 return dict(pin=backups.certificate(h))

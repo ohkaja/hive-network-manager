@@ -24,6 +24,12 @@ class BackupTests(unittest.TestCase):
         self.root = Path(tmp.name)
         self.store = backups.Store(self.root, dict(backup_keep=2, backup_password="test-password!"))
 
+    def test_password_minimum(self):
+        for length, ready in [(0, False), (7, False), (8, True), (12, True)]:
+            with self.subTest(length=length):
+                store = backups.Store(self.root, {"backup_password": "x" * length})
+                self.assertIs(store.config()["ready"], ready)
+
     def test_retention_and_integrity(self):
         a,b,c = [self.store.save(BOX, DATA, "8.55") for _ in range(3)]
         self.assertFalse(self.store.path(BOX, a).exists())

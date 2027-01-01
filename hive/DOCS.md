@@ -2,9 +2,15 @@
 
 Die Seitenleiste öffnet die Verwaltung über Ingress. Für die interaktive Verwaltung die Boxen in HIF!E Manager hinzufügen. Optional „Zugang speichern“ aktivieren. Beim nächsten Start meldet sich die App bei der ersten Abfrage wieder an. „Sperren“ pausiert die automatische Anmeldung. „Zugang löschen“ entfernt sie. Schlüssel und verschlüsselte Zugangsdaten liegen zusammen unter /data. Vollständige Backups vertraulich behandeln.
 
+## App-Konfiguration
+
+Die normale Ansicht enthält zwei Abschnitte. Unter **FRITZ!Box-Konfiguration** stehen IP-Freigaben, Nur-Lese-Modus, Zugänge für den Namensabgleich, Quellbox, Abgleichrichtungen, Schreibfreigabe und Änderungslimit. Unter **Backupeinstellungen** stehen ausschließlich Sicherungskennwort, Speicherort, Intervall, Anzahl und maximales Alter.
+
+Vor dem Update von 0.9.0 die bisherigen App-Optionen vertraulich sichern. Bei manueller YAML-Konfiguration die bisherigen Felder unter `fritzbox` und alle Felder mit dem Präfix `backup_` unter `backup` einrücken. Nach dem Update insbesondere Freigaben, Zugänge und Sicherungskennwort kontrollieren. Die App kann alte Optionsdateien lesen, sofern der Supervisor die bisherigen Schlüssel übermittelt.
+
 ## FRITZ!Box-Sicherungen in Home Assistant
 
-1. Unter **Einstellungen → Apps → HIF!E Manager → Konfiguration** ein separates Sicherungskennwort mit mindestens 12 Zeichen setzen. Optionale Felder bei Bedarf einblenden. Kennwort außerhalb von Home Assistant aufbewahren. Alte Dateien benötigen weiterhin das damalige Kennwort.
+1. Unter **Einstellungen → Apps → HIF!E Manager → Konfiguration → Backupeinstellungen** ein separates Sicherungskennwort mit mindestens 8 Zeichen setzen. Kennwort außerhalb von Home Assistant aufbewahren. Alte Dateien benötigen weiterhin das damalige Kennwort.
 2. Speicherort, Intervall, Anzahl und maximales Alter einstellen, speichern und die App neu starten. Die App zeigt diese Werte nur an. Standard sind privater Speicher, 24 Stunden Intervall, zehn Dateien pro Box und 24 Stunden maximales Alter.
 3. An der Box den Zugriff für Anwendungen über TR-064 erlauben. Einen Benutzer mit Konfigurationsrechten verwenden. Für die Automatik den Box-Zugang in HIF!E speichern. Die gesonderten Zugänge des Namensabgleichs werden dafür nicht verwendet.
 4. Über **… → Sicherung aktivieren** den SHA-256-Fingerabdruck des TR-064-Zertifikats prüfen. Dazu im vertrauenswürdigen Heimnetz beim Aufruf von `https://BOX-IP:49443/tr64desc.xml` das Zertifikat im Browser ansehen und vergleichen. Bei Abweichungen abbrechen. Die erste erfolgreiche Sicherung aktiviert den Zeitplan. Bei einem Zertifikatswechsel unter **Sicherungen → Zertifikat prüfen** erneut vergleichen.

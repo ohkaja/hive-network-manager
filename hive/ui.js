@@ -312,10 +312,10 @@ function backupBadge(b){
 }
 function backupOptions(){
     const c=backupConfig
-    return '<article class="card"><h2>Home-Assistant-App-Konfiguration</h2>'+facts([
+    return '<article class="card backupOptions"><h2>Home-Assistant-App-Konfiguration</h2>'+facts([
         ['Speicherort',c.path],['Intervall',c.interval+' Stunden'],['Je Box',c.keep+' Dateien'],
         ['Maximales Alter',c.age+' Stunden'],['Kennwort',c.ready?'Eingerichtet':'Fehlt oder zu kurz']])+
-        '<small>Änderungen unter Einstellungen → Apps → HIF!E Manager → Konfiguration. App danach neu starten.</small></article>'
+        '<small>Änderungen unter Einstellungen → Apps → HIF!E Manager → Konfiguration → Backupeinstellungen. App danach neu starten.</small></article>'
 }
 function backupView(){
     downloads=[]
@@ -340,7 +340,7 @@ async function refreshBackups(){
     render()
 }
 async function startBackup(b,toggle=false,renew=false,after=null){
-    if(!backupConfig.ready)throw Error('Sicherungskennwort in den HA-App-Optionen setzen (mindestens 12 Zeichen).')
+    if(!backupConfig.ready)throw Error('Sicherungskennwort in den HA-App-Optionen setzen (mindestens 8 Zeichen).')
     if(toggle&&!b.remembered)throw Error('Bitte über den Stift den Box-Zugang speichern, dann die Sicherung aktivieren.')
     async function perform(pin){
         try{

@@ -254,9 +254,7 @@ def process(core, command):
     with core.lock:
         core.snapshot = None
         try:
-            options = json.loads(
-                (core.folder / "options.json").read_text(encoding="utf8")
-            )
+            options = core.app_options()
             run(core, options, command, report)
         except Stop as e:
             report["error"] = str(e)
