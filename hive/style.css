@@ -27,14 +27,9 @@ h1,h2,h3{font-weight:500;line-height:1.3}
 h1{font-size:25px}h2{font-size:20px}h3{font-size:16px}
 small,.subtitle,.muted,footer{display:block;color:var(--mut);font-size:14px;line-height:1.55}
 p{color:var(--mut)}
-header,.brand,nav,.line,.tools,.bar,.routerTop,.boxTools,.boxTitle,.actions,.modalHeading,.deviceTabs,.storage,.links{display:flex;align-items:center;gap:10px}
-header,nav{background:var(--bar)}
-header{height:60px;padding:0 18px;gap:3px}
-.brand{font-size:20px;flex:1}
-.brand img{width:32px;height:32px}
-.embedded .brand{display:none}
-.embedded header{justify-content:end;height:48px}
-header button,.modalClose,.boxTool,.trash{padding:9px;color:var(--fg);flex:none}
+nav,.line,.tools,.bar,.routerTop,.boxTools,.boxTitle,.actions,.modalHeading,.deviceTabs,.storage,.links{display:flex;align-items:center;gap:10px}
+nav{background:var(--bar)}
+.modalClose,.boxTool,.trash{padding:9px;color:var(--fg);flex:none}
 nav,.deviceTabs{justify-content:center;border-bottom:1px solid var(--line)}
 nav button,.deviceTabs button{border-radius:0;height:50px;padding:0 20px;border-bottom:3px solid transparent;color:var(--mut)}
 nav .on,.deviceTabs [aria-pressed=true]{color:var(--blue);border-color:currentColor}
@@ -71,13 +66,13 @@ footer{text-align:center;margin:26px 0;font-size:12px}
 .green,.enabled{--tone:var(--green)}
 .failed{--tone:var(--red)}
 .archive svg{width:17px;height:19px}
-.dot,.backupDot,#syncButton:after,#automationState:before{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--signal,#9299a1);flex:none}
+.dot,.backupDot,#syncButton .disc:after,#automationState:before{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--signal,#9299a1);flex:none}
 .up,.online .dot,.backupDot.valid,[data-state=on]{--signal:var(--dot)}
 .backupDot,[data-state=error]{--signal:#e8a219}
 [data-state=off]{--signal:var(--red)}
-#syncButton{position:relative}
-#syncButton:after,#automationState:before{content:""}
-#syncButton:after{position:absolute;bottom:2px;right:1px;border:2px solid var(--bar)}
+#syncButton .disc{position:relative}
+#syncButton .disc:after,#automationState:before{content:""}
+#syncButton .disc:after{position:absolute;bottom:0;right:0;border:2px solid var(--bar)}
 #automationState:before{margin-right:8px}
 .storage,.archiveCard,.backupOptions{margin-top:12px}
 .storage{margin-bottom:14px}
@@ -158,9 +153,6 @@ details[open]>summary{margin-bottom:12px}
 #tree h3{margin-top:16px}
 @media(max-width:950px){
  main{max-width:680px;padding:18px 14px 48px}
- header{padding:0 8px;height:56px}
- header button{padding:7px}
- .brand{font-size:18px}
  nav{gap:0}
  nav button{flex:1;flex-direction:column;height:64px;padding:5px 0;gap:4px;font-size:12px}
  h1{font-size:22px}h2{font-size:18px}
@@ -212,10 +204,19 @@ details[open]>summary{margin-bottom:12px}
  .routerTop .disc{width:34px;height:34px}
 }
 @media(max-width:380px){
- .routerTop .disc,.brand img{display:none}
- .routerTop h2,.brand{font-size:15px}
+ .routerTop .disc{display:none}
+ .routerTop h2{font-size:15px}
  .routerTop{gap:6px}
  .boxTool{padding:6px}
  .deviceLabel{gap:3px}
  .deviceLabel .pill{padding:3px 5px}
 }
+html{overscroll-behavior-y:contain}
+#syncButton{border-radius:16px;margin:0 0 16px;padding:10px 14px}
+#syncButton .disc{width:38px;height:38px}
+#pull{position:fixed;inset:10px auto auto 50%;transform:translateX(-50%);z-index:9;pointer-events:none;padding:10px 18px;background:var(--pale);color:var(--blue);border-radius:22px;box-shadow:0 2px 9px #0002;white-space:nowrap}
+#time{color:inherit;font-weight:400;padding:6px}
+#mode:not(:empty){display:block;text-align:center;background:var(--pale);color:var(--blue)}
+.destination{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.destination .pill{margin-left:6px}
+.destination small{font-weight:400}

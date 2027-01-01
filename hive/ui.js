@@ -17,9 +17,6 @@ const paths = {
   "printer-3d": "M19,6A1,1 0 0,0 20,5A1,1 0 0,0 19,4A1,1 0 0,0 18,5A1,1 0 0,0 19,6M19,2A3,3 0 0,1 22,5V11H18V7H6V11H2V5A3,3 0 0,1 5,2H19M18,18.25C18,18.63 17.79,18.96 17.47,19.13L12.57,21.82C12.4,21.94 12.21,22 12,22C11.79,22 11.59,21.94 11.43,21.82L6.53,19.13C6.21,18.96 6,18.63 6,18.25V13C6,12.62 6.21,12.29 6.53,12.12L11.43,9.68C11.59,9.56 11.79,9.5 12,9.5C12.21,9.5 12.4,9.56 12.57,9.68L17.47,12.12C17.79,12.29 18,12.62 18,13V18.25M12,11.65L9.04,13L12,14.6L14.96,13L12,11.65M8,17.66L11,19.29V16.33L8,14.71V17.66M16,17.66V14.71L13,16.33V19.29L16,17.66Z",
   "lightbulb-outline": "M12,2A7,7 0 0,1 19,9C19,11.38 17.81,13.47 16,14.74V17A1,1 0 0,1 15,18H9A1,1 0 0,1 8,17V14.74C6.19,13.47 5,11.38 5,9A7,7 0 0,1 12,2M9,21V20H15V21A1,1 0 0,1 14,22H10A1,1 0 0,1 9,21M12,4A5,5 0 0,0 7,9C7,11.05 8.23,12.81 10,13.58V16H14V13.58C15.77,12.81 17,11.05 17,9A5,5 0 0,0 12,4Z",
   "harddisk": "M6,2H18A2,2 0 0,1 20,4V20A2,2 0 0,1 18,22H6A2,2 0 0,1 4,20V4A2,2 0 0,1 6,2M12,4A6,6 0 0,0 6,10C6,13.31 8.69,16 12.1,16L11.22,13.77C10.95,13.29 11.11,12.68 11.59,12.4L12.45,11.9C12.93,11.63 13.54,11.79 13.82,12.27L15.74,14.69C17.12,13.59 18,11.9 18,10A6,6 0 0,0 12,4M12,9A1,1 0 0,1 13,10A1,1 0 0,1 12,11A1,1 0 0,1 11,10A1,1 0 0,1 12,9M7,18A1,1 0 0,0 6,19A1,1 0 0,0 7,20A1,1 0 0,0 8,19A1,1 0 0,0 7,18M12.09,13.27L14.58,19.58L17.17,18.08L12.95,12.77L12.09,13.27Z",
-  "weather-night": "M17.75,4.09L15.22,6.03L16.13,9.09L13.5,7.28L10.87,9.09L11.78,6.03L9.25,4.09L12.44,4L13.5,1L14.56,4L17.75,4.09M21.25,11L19.61,12.25L20.2,14.23L18.5,13.06L16.8,14.23L17.39,12.25L15.75,11L17.81,10.95L18.5,9L19.19,10.95L21.25,11M18.97,15.95C19.8,15.87 20.69,17.05 20.16,17.8C19.84,18.25 19.5,18.67 19.08,19.07C15.17,23 8.84,23 4.94,19.07C1.03,15.17 1.03,8.83 4.94,4.93C5.34,4.53 5.76,4.17 6.21,3.85C6.96,3.32 8.14,4.21 8.06,5.04C7.79,7.9 8.75,10.87 10.95,13.06C13.14,15.26 16.1,16.22 18.97,15.95M17.33,17.97C14.5,17.81 11.7,16.64 9.53,14.5C7.36,12.31 6.2,9.5 6.04,6.68C3.23,9.82 3.34,14.64 6.35,17.66C9.37,20.67 14.19,20.78 17.33,17.97Z",
-  "white-balance-sunny": "M3.55 19.09L4.96 20.5L6.76 18.71L5.34 17.29M12 6C8.69 6 6 8.69 6 12S8.69 18 12 18 18 15.31 18 12C18 8.68 15.31 6 12 6M20 13H23V11H20M17.24 18.71L19.04 20.5L20.45 19.09L18.66 17.29M20.45 5L19.04 3.6L17.24 5.39L18.66 6.81M13 1H11V4H13M6.76 5.39L4.96 3.6L3.55 5L5.34 6.81L6.76 5.39M1 13H4V11H1M13 20H11V23H13",
-  "theme-light-dark": "M7.5,2C5.71,3.15 4.5,5.18 4.5,7.5C4.5,9.82 5.71,11.85 7.53,13C4.46,13 2,10.54 2,7.5A5.5,5.5 0 0,1 7.5,2M19.07,3.5L20.5,4.93L4.93,20.5L3.5,19.07L19.07,3.5M12.89,5.93L11.41,5L9.97,6L10.39,4.3L9,3.24L10.75,3.12L11.33,1.47L12,3.1L13.73,3.13L12.38,4.26L12.89,5.93M9.59,9.54L8.43,8.81L7.31,9.59L7.65,8.27L6.56,7.44L7.92,7.35L8.37,6.06L8.88,7.33L10.24,7.36L9.19,8.23L9.59,9.54M19,13.5A5.5,5.5 0 0,1 13.5,19C12.28,19 11.15,18.6 10.24,17.93L17.93,10.24C18.6,11.15 19,12.28 19,13.5M14.6,20.08L17.37,18.93L17.13,22.28L14.6,20.08M18.93,17.38L20.08,14.61L22.28,17.15L18.93,17.38M20.08,12.42L18.94,9.64L22.28,9.88L20.08,12.42M9.63,18.93L12.4,20.08L9.87,22.27L9.63,18.93Z",
   "chevron-right": "M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z",
   "nas": "M4,5C2.89,5 2,5.89 2,7V17C2,18.11 2.89,19 4,19H20C21.11,19 22,18.11 22,17V7C22,5.89 21.11,5 20,5H4M4.5,7A1,1 0 0,1 5.5,8A1,1 0 0,1 4.5,9A1,1 0 0,1 3.5,8A1,1 0 0,1 4.5,7M7,7H20V17H7V7M8,8V16H11V8H8M12,8V16H15V8H12M16,8V16H19V8H16M9,9H10V10H9V9M13,9H14V10H13V9M17,9H18V10H17V9Z",
   "power-socket-eu": "M7.5,10.5A1.5,1.5 0 0,1 9,12A1.5,1.5 0 0,1 7.5,13.5C6.66,13.5 6,12.83 6,12A1.5,1.5 0 0,1 7.5,10.5M16.5,10.5A1.5,1.5 0 0,1 18,12A1.5,1.5 0 0,1 16.5,13.5A1.5,1.5 0 0,1 15,12A1.5,1.5 0 0,1 16.5,10.5M4.22,2H19.78C21,2 22,3 22,4.22V19.78A2.22,2.22 0 0,1 19.78,22H4.22C3,22 2,21 2,19.78V4.22A2.22,2.22 0 0,1 4.22,2M12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20A8,8 0 0,0 20,12A8,8 0 0,0 12,4Z",
@@ -33,34 +30,19 @@ function deviceIcon(label){
     const rules=[[/rpt-|repeater/i,'access-point'],[/fritz!box|hive-(dsl|mst)/i,'router-wireless'],[/home.?assistant/i,'home-assistant'],[/octoprint/i,'printer-3d'],[/iphone|android|pixel|galaxy/i,'cellphone'],[/desktop|laptop|notebook/i,'desktop-tower-monitor'],[/licht|lampe|led/i,'lightbulb-outline'],[/steckdose|shellyplug/i,'power-socket-eu'],[/cam-|kamera/i,'video-wireless-outline'],[/firetv|^tv-/i,'television']]
     return rules.find(([pattern])=>pattern.test(label))?.[1]||'devices'
 }
-const themeKey='hife.theme.v1'
-let themeMode='auto'
-try{const saved=localStorage.getItem(themeKey);if(['light','dark'].includes(saved))themeMode=saved}catch{}
 function paintTheme(){
-    const root=document.documentElement
     let dark=window.matchMedia('(prefers-color-scheme: dark)').matches
     try{
         const ha=window.parent.document.querySelector('home-assistant')
         if(typeof ha?.hass?.themes?.darkMode==='boolean')dark=ha.hass.themes.darkMode
-        root.classList.toggle('embedded',!!ha && window.parent!==window)
     }catch{}
-    const value=themeMode==='auto'?(dark?'dark':'light'):themeMode
-    if(root.dataset.theme===value && root.dataset.mode===themeMode && root.dataset.system===String(dark))return
-    root.dataset.theme=value
-    root.dataset.mode=themeMode
-    root.dataset.system=String(dark)
-    const next=themeMode==='auto'?(dark?'light':'dark'):themeMode==='dark'?(dark?'light':'auto'):(dark?'auto':'dark')
-    const labels={auto:'Automatisch',dark:'Dunkel',light:'Hell'}
-    const button=$('#theme')
-    button.title='Darstellung · '+labels[themeMode]+' → '+labels[next]
-    button.setAttribute('aria-label',button.title)
-    button.dataset.next=next
-    button.innerHTML=glyph({auto:'theme-light-dark',light:'white-balance-sunny',dark:'weather-night'}[next])
+    const value=dark?'dark':'light'
+    if(document.documentElement.dataset.theme!==value)document.documentElement.dataset.theme=value
 }
 if(typeof window!=='undefined'){
     paintTheme()
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',paintTheme)
-    setInterval(()=>{if(!document.hidden && themeMode==='auto')paintTheme()},3000)
+    setInterval(()=>{if(!document.hidden)paintTheme()},3000)
 }
 const btn = (a, t, i = '', cl = '') => '<button type="button" class="' + cl + '" data-act="' + a + '" data-id="' + i + '">' + esc(t) + '</button>'
 const pill = (v, c = '') => '<span class="pill ' + c + '">' + esc(v) + '</span>'
@@ -200,9 +182,10 @@ function syncStatus(){
     const message={on:'Automation aktiv',off:'Automation deaktiviert',error:'Automation aktiv · letzter Abgleich fehlerhaft',
         unknown:!states?'Status in dieser Ansicht nicht verfügbar':!id?'Automation noch nicht zugeordnet':'Status unbekannt'}[color]
     const button=$('#syncButton')
-    button.dataset.state=color
-    button.title='Namensabgleich · '+message
-    button.setAttribute('aria-label',button.title)
+    if(button){
+        button.dataset.state=color
+        button.querySelector('small').textContent=message
+    }
     const label=$('#automationState')
     if(label){
         label.textContent=message
@@ -258,7 +241,7 @@ async function refreshReport(){
 }
 setInterval(()=>{if(!document.hidden)syncStatus()},3000)
 setInterval(refreshReport,30000)
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){syncStatus();refreshReport()}})
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){paintTheme();syncStatus();refreshReport()}})
 
 function syncCard(){
     const d=runReport
@@ -295,12 +278,10 @@ function load(data) {
     folded.clear()
     if(!maps[view])view=''
     assistant=!!data.assistant;boxes = data.boxes;
-    $('#syncButton').hidden=!assistant
-    syncStatus()
     demo = data.demo;
     $('#mode').textContent = demo ? 'DEMO' : ''
     const stamp = new Date(data.captured || Date.now()).toLocaleTimeString('de-DE')
-    $('#time').textContent = 'Stand ' + stamp
+    $('#time').dataset.status = 'Stand ' + stamp
     $('#cache').hidden = !data.cached
     $('#cache').textContent = 'Zwischenspeicher · Stand ' + stamp + (data.refresh ? ' · Live-Abfrage läuft …' : '')
     rows = boxes.flatMap((b, i) => b.rows.map(r => ({
@@ -364,13 +345,14 @@ function backupBadge(b){
     const x=b.backup
     if(!x)return ''
     const paused=x.auto&&(b.locked||!backupConfig.ready)
-    const label=x.error?'Sicherung fehlgeschlagen':paused?'Sicherung pausiert':x.auto?'Automatische Sicherung aktiv':'Automatische Sicherung aus'
+    const label=x.error?'Sicherungsziel prüfen':paused?'Sicherung pausiert':x.auto?'Automatische Sicherung aktiv':'Automatische Sicherung aus'
     return '<span class="pill archive '+(x.error?'failed':x.auto&&!paused?'enabled':'idle')+'" title="'+label+'" role="img" aria-label="'+label+'">'+glyph('shield-check-outline')+'</span>'
 }
 function backupOptions(){
     const c=backupConfig
     return '<article class="card backupOptions"><h2>Home-Assistant-App-Konfiguration</h2>'+facts([
-        ['Speicherort',c.path],['Intervall',c.interval+' Stunden'],['Je Box',c.keep+' Dateien'],
+        ['Speicherort',c.path],['Intervall',c.interval+' Stunden'],['Erstes Ziel',retention(c.keep,c.days)],
+        ...(c.smb?[['SMB','/share/'+c.smb+'/HIFE/Backups'],['SMB je Box',retention(c.smb_keep,c.smb_days)]]:[]),
         ['Maximales Alter',c.age+' Stunden'],['Kennwort',c.ready?'Eingerichtet':'Fehlt oder zu kurz']])+
         '<small>Änderungen unter Einstellungen → Apps → HIF!E Manager → Konfiguration → Backupeinstellungen. App danach neu starten.</small></article>'
 }
@@ -378,27 +360,46 @@ const usage = files => {
     const bytes=(files||[]).reduce((sum,file)=>sum+Number(file.size||0),0)
     return bytes<1048576?Math.ceil(bytes/1024)+' KiB':(bytes/1048576).toLocaleString('de-DE',{maximumFractionDigits:2})+' MiB'
 }
+const retention=(keep,days)=>keep+' Dateien'+(days?' · '+days+' Tage':'')
+const targets=b=>b.backup?.targets||[]
+function archiveTarget(b,t){
+    const state=t.error?pill('Fehler','failed'):!t.verified?pill('Ungeprüft'):
+        t.current?pill('Aktuell','green'):pill('Nicht aktuell','amber')
+    return '<details class="destination"'+(t.error?' open':'')+'><summary>'+esc(t.label)+' '+state+
+        '<small>'+t.files.length+(t.files.length===1?' Datei · ':' Dateien · ')+usage(t.files)+(t.current?' · Geprüfte Sicherung vom '+when(t.current):'')+'</small></summary>'+
+        (t.error?'<div class="warn">'+esc(t.error)+'</div>':'')+
+        (t.files.map(e=>{
+            const n=downloads.push({b,e,target:t})-1
+            return '<div class="tile"><b>'+when(e.time)+'</b><small>'+usage([e])+' · FRITZ!OS '+esc(e.firmware||'unbekannt')+'</small><div class="line">'+btn('backup_download','Download',n)+tool('remove','Sicherung löschen',n).replace('data-act="remove"','data-act="backup_delete"')+'</div></div>'
+        }).join('')||'<p>Keine Sicherung verzeichnet.</p>')+'</details>'
+}
 function backupView(){
     downloads=[]
+    const c=backupConfig
+    const files=boxes.flatMap(b=>targets(b)).flatMap(t=>t.files)
+    const summary=(key,title,path,limit)=>{
+        const local=boxes.flatMap(b=>targets(b)).filter(t=>t.key===key)
+        return '<div class="card storage">'+disc(key==='smb'?'nas':'harddisk')+'<div><h3>'+esc(title)+' · '+usage(local.flatMap(t=>t.files))+'</h3><small>'+esc(path)+' · '+limit+' je Box</small></div></div>'
+    }
     return '<div class="bar"><h1>Sicherungen</h1>'+btn('backup_all','Alle sichern','','primary')+'</div>'+
-        '<div class="card storage">'+disc('harddisk')+'<div><h3>'+esc(backupConfig.path)+'</h3><small>'+usage(boxes.flatMap(b=>b.backup?.files||[]))+' · '+boxes.filter(b=>b.backup?.auto).length+' von '+boxes.length+' Boxen für Automatik ausgewählt</small></div></div>'+
-        '<p>Für die erste Sicherung jeder Box das Zertifikat einzeln bestätigen. Beim Überschreiten des Limits entfällt jeweils die älteste Datei.</p>'+
+        '<p>'+usage(files)+' in der Dateiliste · '+boxes.filter(b=>b.backup?.auto).length+' von '+boxes.length+' Boxen für Automatik ausgewählt</p>'+
+        summary('primary',c.primary,c.path,retention(c.keep,c.days))+
+        (c.smb?summary('smb','SMB','/share/'+c.smb+'/HIFE/Backups',retention(c.smb_keep,c.smb_days)):'')+
+        '<p>Für die erste Sicherung jeder Box das Zertifikat einzeln bestätigen. Ein Speicherziel öffnen, um Dateien herunterzuladen oder zu löschen.</p>'+
         '<div class="grid routers">'+boxes.map((b,i)=>{
             const x=b.backup||{}
-            return '<article class="card archiveCard"><h2>'+esc(b.name)+' '+backupBadge(b)+'</h2><small>'+esc(b.host)+' · '+usage(x.files)+' · Automatik '+(x.auto?(b.locked||!backupConfig.ready?'pausiert':'aktiv'):'aus')+'</small>'+
+            return '<article class="card archiveCard"><h2>'+esc(b.name)+' '+backupBadge(b)+'</h2><small>'+esc(b.host)+' · '+usage(targets(b).flatMap(t=>t.files))+' · Automatik '+(x.auto?(b.locked||!c.ready?'pausiert':'aktiv'):'aus')+'</small>'+
                 (x.error?'<div class="warn">'+esc(x.error)+'</div>':'')+
                 '<div class="line">'+btn('backup_now','Jetzt sichern',i,'primary')+btn('backup_toggle',x.auto?'Sicherung deaktivieren':'Sicherung aktivieren',i)+'</div>'+
                 (x.pinned?btn('backup_cert','Zertifikat prüfen',i):'')+
-                ((x.files||[]).map(e=>{
-                    const n=downloads.push({b,e})-1
-                    return '<div class="tile"><b>'+when(e.time)+'</b><small>'+Math.ceil(e.size/1024)+' KiB · FRITZ!OS '+esc(e.firmware||'unbekannt')+'</small><div class="line">'+btn('backup_download','Download',n)+tool('remove','Sicherung löschen',n).replace('data-act="remove"','data-act="backup_delete"')+'</div></div>'
-                }).join('')||'<p>Noch keine Sicherung an diesem Speicherort.</p>')+'</article>'
+                targets(b).map(t=>archiveTarget(b,t)).join('')+'</article>'
         }).join('')+'</div>'+backupOptions()
 }
 async function refreshBackups(){
     const d=await api('backup_list')
     backupConfig=d.config
     for(const b of boxes)b.backup=d.items[b.host]
+    if(page===3)$('#time').dataset.backups='Sicherungen · '+new Date().toLocaleTimeString('de-DE')
     render()
 }
 async function startBackup(b,toggle=false,renew=false,after=null){
@@ -432,8 +433,8 @@ async function backupAction(a,i){
         return outcome(ok,ok?'Alle Boxen gesichert.':'Nicht alle Boxen gesichert.',results)
     }
     if(a==='backup_delete'||a==='backup_download'){
-        const {b,e}=downloads[i],arg={...ref(b),file:e.token}
-        if(a==='backup_delete')return modal('Sicherung löschen?',esc(e.file),'Löschen',async()=>{
+        const {b,e,target}=downloads[i],arg={...ref(b),file:e.token,destination:target.key}
+        if(a==='backup_delete')return modal('Sicherung löschen?',esc(target.label+' · '+e.file),'Löschen',async()=>{
             b.backup=await api(a,arg);render();outcome(true,'Sicherung gelöscht.')
         },true)
         const res=await fetch('./api',{method:'POST',headers:{'Content-Type':'application/json','X-Hive':'1'},body:JSON.stringify({action:a,...arg})})
@@ -477,6 +478,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenus(true)})
 document.addEventListener('focusin',e=>{if(!e.target.closest('.boxTools'))closeMenus()})
 
 function render() {
+    $('#time').textContent=(page===3 && $('#time').dataset.backups)||$('#time').dataset.status
     $('nav').innerHTML = (assistant?pages:pages.slice(0,3)).map((t, i) => '<button data-act="page" data-id="' + i + '" class="' + (page === i ? 'on' : '') + '">' + icon(i) + ['Boxen','Netzwerk','Mesh','Sicherungen'][i] + '</button>').join('')
     if(page===3){$('#content').innerHTML=backupView();return}
     const online = boxes.filter(b => !b.locked),
@@ -487,12 +489,14 @@ function render() {
     if(settings.read_only)s+='<div class="warn">Nur-Lese-Modus aktiv · Änderungen an FRITZ!Boxen sind gesperrt.</div>'
     if(page===2){showMap(s);return}
     if (page === 0) {
+        if(!assistant&&!demo)s+=btn('settings','Sicherungsabfrage')
+        if(assistant)s+='<button type="button" id="syncButton" class="card statusRow" data-act="sync"><span class="disc"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10a9 9 0 0 1 15-5l3 3m0-6v6h-6m6 6a9 9 0 0 1-15 5l-3-3m0 6v-6h6"/></svg></span><span>Namensabgleich<small></small></span>'+glyph('chevron-right')+'</button>'
         if (!boxes.length) s += '<div class="card"><h2>Erste Box einrichten</h2><p>Lokale IPv4-Adresse und FRITZ!Box-Benutzer eingeben. Für die Rollenerkennung den Zugriff für Anwendungen über TR-064 aktivieren.</p>Ohne gespeicherten Zugang nach jedem Neustart erneut anmelden.</div>'
         s += '<div class="grid routers">'+boxes.map(boxCard).join('')+'</div>'
         if(online.length){
-            const status=(id,key,title,desc)=>'<button class="statusRow" data-act="'+(id===4?'sync':'page')+'" data-id="'+id+'">'+disc(key)+'<span>'+esc(title)+'<small>'+esc(desc)+'</small></span>'+glyph('chevron-right')+'</button>'
+            const status=(id,key,title,desc)=>'<button class="statusRow" data-act="page" data-id="'+id+'">'+disc(key)+'<span>'+esc(title)+'<small>'+esc(desc)+'</small></span>'+glyph('chevron-right')+'</button>'
             s+='<h2>Netzwerkstatus</h2><article class="card overview">'+status(1,'devices',groups.filter(g=>g.some(live)).length+' Geräte aktiv',groups.filter(g=>!g.some(live)).length+' inaktive Profile')+
-            (assistant?status(4,'lan','Namensabgleich',$('#syncButton').title?.replace(/^Namensabgleich · /,'')||'Status und Protokoll')+status(3,'backup-restore','Sicherungen',backupConfig.path||'Speicher und Automatik'):'')+'</article>'
+            (assistant?status(3,'backup-restore','Sicherungen',backupConfig.smb?backupConfig.primary+' und SMB · '+backupConfig.smb:backupConfig.path||'Speicher und Automatik'):'')+'</article>'
         }
     } else {
         const stats='<div class="stats">'+labels.map((t,i)=>'<button data-act="stat" data-id="'+i+'"><b>0</b><small>'+t+'</small></button>').join('')+'</div>'
@@ -501,6 +505,7 @@ function render() {
         s += '<div class="tools">'+(page===1?'<select id="boxFilter" aria-label="Box filtern"><option value="">Alle Boxen ('+online.length+')</option>'+boxes.map((b,i)=>b.locked?'':'<option value="'+i+'">'+esc(b.name)+'</option>').join('')+'</select>':'')+'<input type="search" id="search" placeholder="Name, IP oder MAC suchen" value="' + esc(term) + '">' + '</div>'+stats+'<div id="list"></div>'
     }
     $('#content').innerHTML = s
+    if(!page)syncStatus()
     if (page) {
         $('#search').oninput = e => {
             term = e.target.value;
@@ -693,15 +698,13 @@ async function action(a, i) {
         return
     }
     if(a.startsWith('backup_'))return backupAction(a,i)
-    if(a==='settings'){
-        if(assistant)return modal('Einstellungen',backupOptions())
+    if(a==='settings'&&!assistant){
         modal('Einstellungen','<label><input type="checkbox" name="confirm" '+(confirmBackup()?'checked':'')+'> Ziel und Sicherung vor jeder Änderung bestätigen</label><div class="warn">Bei deaktivierter Abfrage wird eine vorhandene Sicherung vorausgesetzt. Vorschau und technische Prüfungen bleiben aktiv.</div><small>Gilt für alle Boxen in diesem Browser.</small>','Speichern',f=>{
             localStorage.setItem(pref,f.has('confirm')?'on':'off')
             outcome(true,confirmBackup()?'Sicherungsabfrage aktiviert.':'Sicherungsabfrage deaktiviert. Eine aktuelle Sicherung wird vorausgesetzt.')
         })
         return
     }
-    if(a==='theme'){themeMode=$('#theme').dataset.next;try{localStorage.setItem(themeKey,themeMode)}catch{}paintTheme();return}
     if(a==='stat'){filter=filters[i];list();return}
 
     let b = boxes[i],
@@ -721,7 +724,14 @@ async function action(a, i) {
         return
     }
     if (a === 'refresh') {
-        return reload()
+        if(page===3){await refreshBackups();return}
+        const host=boxes[$('#boxFilter')?.value]?.host
+        await reload()
+        if(host && $('#boxFilter')){
+            const index=boxes.findIndex(x=>x.host===host&&!x.locked)
+            if(index>=0){$('#boxFilter').value=String(index);list()}
+        }
+        return
     }
     if (a === 'add' || a === 'login') {
         let existing = a === 'login' ? b : null
@@ -985,6 +995,36 @@ function mapAction(a,k){
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&expanded&&!dialog.open&&!busy){expanded=false;render()}})
 // Keep the cached inventory interactive. Never replace row references inside an open dialog.
+// Only capture a deliberate downward pull at the top, outside scrollable panels.
+let pullStart=null,armed=false
+function abortPull(){
+    pullStart=null
+    armed=false
+    $('#pull').hidden=true
+}
+document.addEventListener('touchstart',e=>{
+    abortPull()
+    if(busy||dialog.open||expanded||window.scrollY>0||e.touches.length!==1||
+        e.target.closest('input,select,textarea,dialog,#canvas,.boxMenu'))return
+    const t=e.touches[0]
+    pullStart={x:t.clientX,y:t.clientY}
+},{passive:true})
+document.addEventListener('touchmove',e=>{
+    if(!pullStart)return
+    if(e.touches.length!==1||busy||dialog.open||window.scrollY>0)return abortPull()
+    const t=e.touches[0],distance=t.clientY-pullStart.y
+    if(distance<0||Math.abs(t.clientX-pullStart.x)>distance+6)return abortPull()
+    if(e.cancelable)e.preventDefault()
+    armed=distance>=85
+    $('#pull').textContent=armed?'Loslassen zum Aktualisieren':'Zum Aktualisieren ziehen'
+    $('#pull').hidden=distance<14
+},{passive:false})
+document.addEventListener('touchcancel',abortPull)
+document.addEventListener('touchend',()=>{
+    const refresh=armed&&!busy&&!dialog.open
+    abortPull()
+    if(refresh)run(()=>action('refresh'))
+})
 let pendingLive=null, revision=0
 function applyPending(){
     if(!pendingLive || dialog.open || busy)return

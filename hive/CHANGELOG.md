@@ -1,3 +1,10 @@
+## 0.11.0
+
+- Die zusätzliche Kopfzeile entfällt. Unter Boxen öffnet die Zeile mit Sync-Symbol, Statuspunkt und Text den Namensabgleich.
+- Hell und Dunkel folgen Home Assistant, ersatzweise dem System. Zum Aktualisieren oben herunterziehen oder den Zeitstempel unten anklicken.
+- Optional eine zweite Kopie auf einem als Share eingebundenen HA-Netzwerkspeicher (CIFS/SMB). Das erste Ziel bleibt voreingestellt. Nur den HA-Freigabenamen in den Backupeinstellungen hinterlegen.
+- Getrennte Aufbewahrung nach Anzahl und Tagen, Dateilisten, Größen, Download, Löschung und Status je Ziel.
+
 ## 0.10.0
 
 - Neue Oberfläche im Home-Assistant-Stil mit Boxen, Netzwerk, Mesh und Sicherungen. Die Startseite zeigt den Netzwerkstatus mit direkten Links.

@@ -39,12 +39,24 @@ configuration:
         name: Sicherungskennwort
         description: Leer lassen, wenn keine Sicherungen benötigt werden. Sonst mindestens 8 Zeichen. Alte Dateien behalten ihr ursprüngliches Kennwort.
       backup_storage:
-        name: Speicherort
+        name: Erstes Sicherungsziel
         description: private für /data/backups oder share für /share/HIFE/Backups. Alte Dateien bleiben beim Wechsel am bisherigen Ort.
       backup_hours:
         name: Sicherungsintervall in Stunden
       backup_keep:
-        name: Sicherungen je Box und Speicherort
+        name: Erstes Ziel – Anzahl je Box
         description: Nach erfolgreicher Sicherung werden ältere Dateien oberhalb dieses Limits gelöscht.
+      backup_days:
+        name: Erstes Ziel – Aufbewahrung in Tagen
+        description: 0 begrenzt nur die Anzahl. Bereinigung nach erfolgreichem Schreiben je Ziel.
+      backup_smb:
+        name: Zusätzliche SMB-Freigabe
+        description: HA-Netzwerkspeicher mit Verwendung Share. Nur den Namen eintragen, z. B. NAS. Leer deaktiviert die zweite Kopie. Zugangsdaten ausschließlich in HA hinterlegen.
+      backup_smb_keep:
+        name: SMB – Anzahl je Box
+        description: Standardmäßig 30 Exporte.
+      backup_smb_days:
+        name: SMB – Aufbewahrung in Tagen
+        description: 0 begrenzt nur die Anzahl. Sicherungen liegen im Unterordner HIFE/Backups.
       backup_max_age:
         name: Maximales Alter für eine aktuelle Sicherung in Stunden

@@ -1,4 +1,5 @@
 """Configuration exports. No restore function and no credentials in the UI response."""
+from contextlib import contextmanager
 import hashlib
 import ipaddress
 import json
@@ -17,6 +18,7 @@ from xml.sax.saxutils import escape
 import httpx
 from router import Stop, check
 
+SHARE_ROOT = Path("/share")
 PORT = 49443
 LIMIT = 32 * 1024 * 1024
 URN = "urn:dslforum-org:service:DeviceConfig:1"
@@ -158,6 +160,8 @@ class Store:
         self.interval = int(options.get("backup_hours", 24))
         self.keep = int(options.get("backup_keep", 10))
         self.age = int(options.get("backup_max_age", 24))
+        self.days = int(options.get("backup_days") or 0)
+        self.suffix = "-share" if self.shared else ""
         check(self.interval > 0 and self.keep > 0 and self.age > 0, "Sicherungsoptionen prüfen.")
 
     def config(self):
@@ -167,7 +171,7 @@ class Store:
     def metadata(self, b):
         key = b["mac"].replace(":", "").upper()
         check(re.fullmatch("[0-9A-F]{12}", key), "Ungültige Box-MAC.")
-        return self.base / ("exports-" + key + ("-share" if self.shared else "") + ".json")
+        return self.base / ("exports-" + key + self.suffix + ".json")
 
     def entries(self, b):
         p = self.metadata(b)
@@ -216,8 +220,9 @@ class Store:
         self.read(b, entry)
         entries.insert(0, entry)
         atomic(self.metadata(b), json.dumps(entries).encode())
-        for old in entries[self.keep:]:
-            self.delete(b, old["token"])
+        for index, old in enumerate(entries[1:], 1):
+            if index >= self.keep or (self.days and now - old["time"] >= self.days * 86400):
+                self.delete(b, old["token"])
         return entry
 
     def find(self, b, token):
@@ -233,3 +238,89 @@ class Store:
             self.read(b, e)
             p.unlink()
         atomic(self.metadata(b), json.dumps([x for x in self.entries(b) if x != e]).encode())
+
+
+def mounted_smb(fd, path):
+    """Match the opened directory to the exact CIFS mount, including bind mounts."""
+    info = Path(f"/proc/self/fdinfo/{fd}").read_text()
+    mount = re.search(r"(?m)^mnt_id:\s*(\d+)$", info)
+    if not mount:
+        return False
+    for line in Path("/proc/self/mountinfo").read_text(errors="replace").splitlines():
+        left, _, right = line.partition(" - ")
+        fields = left.split()
+        if fields[0] == mount[1]:
+            return (fields[4] == str(path) and right.split()[0] in ("cifs", "smb3"))
+    return False
+
+
+class Archive(Store):
+    """One primary archive, with an optional independent copy on a HA share."""
+    def __init__(self, base, options):
+        super().__init__(base, options)
+        self.mount = (options.get("backup_smb") or "").strip()
+        self.remote = Store(base, dict(backup_keep=options.get("backup_smb_keep") or 30,
+                                       backup_days=options.get("backup_smb_days") or 0,
+                                       backup_max_age=self.age))
+        self.remote.suffix = "-smb-" + hashlib.sha256(self.mount.encode()).hexdigest()[:20]
+        self.primary = "Share" if self.shared else "Intern"
+
+    def config(self):
+        return dict(super().config(), primary=self.primary, days=self.days,
+                    smb=self.mount, smb_keep=self.remote.keep, smb_days=self.remote.days)
+
+    @contextmanager
+    def target(self, destination):
+        if destination == "primary":
+            yield self
+            return
+        check(destination == "smb" and self.mount, "SMB-Ziel nicht eingerichtet.")
+        check(re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,62}", self.mount),
+              "Nur den HA-Freigabenamen eintragen, ohne Pfad oder Server.")
+        check(not self.shared or self.mount.lower() != "hife",
+              "Bei der Freigabe HIFE bitte private als erstes Ziel wählen.")
+        path = SHARE_ROOT / self.mount
+        flags = os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY
+        try:
+            fd = os.open(path, flags)
+        except OSError:
+            raise Stop("SMB-Freigabe in Home Assistant nicht erreichbar.") from None
+        try:
+            check(mounted_smb(fd, path), "Kein SMB-Mount am gewählten HA-Freigabeordner.")
+            # Keep the verified mount pinned across a disconnect or remount.
+            self.remote.root = Path(f"/proc/self/fd/{fd}/HIFE/Backups")
+            yield self.remote
+        finally:
+            os.close(fd)
+
+    def targets(self):
+        return ["primary", "smb"] if self.mount else ["primary"]
+
+    def save_all(self, b, data, firmware):
+        check_file(data)
+        results = {}
+        for dest in self.targets():
+            try:
+                with self.target(dest) as store:
+                    store.save(b, data, firmware)
+                results[dest] = ""
+            except Exception as exc:
+                results[dest] = str(exc) if isinstance(exc, Stop) else "Speichern oder Prüfen fehlgeschlagen."
+        b["backup_results"] = results
+        names = {"primary": self.primary, "smb": "SMB"}
+        if any(results.values()):
+            raise Stop(" · ".join(names[k] + " – " + (v or "gesichert") for k, v in results.items()))
+
+    def describe(self, b, dest, verify=True):
+        store = self.remote if dest == "smb" else self
+        error = b.get("backup_results", {}).get(dest, "")
+        current, files = None, []
+        try:
+            files = store.entries(b)
+            if verify:
+                with self.target(dest) as target:
+                    current = target.current(b)
+        except Exception as exc:
+            error = str(exc) if isinstance(exc, Stop) else "Speicher nicht lesbar."
+        return dict(key=dest, label=self.primary if dest == "primary" else "SMB",
+                    current=current, files=files, error=error, verified=verify)

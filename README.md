@@ -2,15 +2,15 @@
 
 HIF!E Manager verwaltet eine oder mehrere FRITZ!Boxen im selben Heimnetz über Home Assistant. Die App vergleicht Gerätenamen, zeigt Mesh-Verbindungen und verwaltet DHCP-Reservierungen. Mesh-Master, DHCP-Server und DNS-Dienst können auf unterschiedlichen Boxen laufen.
 
-**Beta · Stand 0.10.0** · [Releases](https://github.com/ohkaja/hive-network-manager/releases) · [Änderungsverlauf](hive/CHANGELOG.md) · [Technische Anleitung](hive/DOCS.md)
+**Beta · Stand 0.11.0** · [Releases](https://github.com/ohkaja/hive-network-manager/releases) · [Änderungsverlauf](hive/CHANGELOG.md) · [Technische Anleitung](hive/DOCS.md)
 
 Die App ist auf FRITZ!OS 8.55 mit V2-Anmeldung ausgelegt. Sie nutzt TR-064 sowie interne, versionsabhängige Schnittstellen von FRITZ!OS (`query.lua` und REST).
 
 ## Oberfläche
 
-Die Boxenübersicht verlinkt Geräte, Namensabgleich und Sicherungen. Im Netzwerk öffnen sich per Klick auf eine Zeile die Gerätedetails. Das orange DHCP-Symbol führt direkt zur Reservierung. Die Symbole neben Geräten orientieren sich am Namen und haben keinen Einfluss auf die Zuordnung.
+Unter **Boxen** öffnet die Statuszeile über den Boxen den Namensabgleich. Im Netzwerk öffnen sich per Klick auf eine Zeile die Gerätedetails. Das orange DHCP-Symbol führt direkt zur Reservierung. Die Symbole neben Geräten orientieren sich am Namen und haben keinen Einfluss auf die Zuordnung.
 
-Die Darstellung folgt automatisch dem Hell- oder Dunkelmodus von Home Assistant, sofern dieser erreichbar ist. Andernfalls gilt der Systemmodus. Über das Symbol in der Kopfzeile lässt sich die Darstellung pro Browser wechseln und wieder auf Automatik stellen. Die Sicherungsseite summiert die Dateigrößen der gelisteten Exporte je Box und für den ausgewählten Speicherort.
+Die Darstellung folgt automatisch dem Hell- oder Dunkelmodus von Home Assistant, sofern dieser erreichbar ist. Andernfalls gilt der Systemmodus. Am oberen Seitenrand nach unten ziehen und loslassen, um zu aktualisieren. Am Desktop auf den Zeitstempel im Fußbereich klicken. Die Sicherungsseite summiert die Dateigrößen der gelisteten Exporte je Box, je Ziel und insgesamt.
 
 Symbole aus Material Design Icons 7.4.47 von [Pictogrammers](https://pictogrammers.com/) sind lokal eingebunden. [Lizenzhinweise](MDI-LICENSE.txt)
 
@@ -57,6 +57,8 @@ Die App prüft die Zuordnung erneut und verarbeitet die Boxen nacheinander. Bei 
 
 Unter **Backupeinstellungen** ein separates Kennwort mit mindestens acht Zeichen setzen, die App neu starten und je Box über **… → Sicherung aktivieren** das Zertifikat prüfen. Standardmäßig bleiben zehn Exporte pro Box im privaten Speicher. Der Zeitplan benötigt keinen Blueprint. Die interaktive Vorschau zeigt je Box, ob eine aktuelle Sicherung vorliegt.
 
+Für eine **zusätzliche SMB-Kopie** unter Einstellungen → System → Speicher einen CIFS-Netzwerkspeicher als Share einbinden. Erstes Ziel auf `private` lassen und in den Backupeinstellungen unter „Zusätzliche SMB-Freigabe“ nur den HA-Namen des Speichers eintragen. Das Feld ist standardmäßig leer. [Anleitung mit Beispiel](hive/DOCS.md#smb-als-zweites-ziel)
+
 Für den optionalen Speicherort `/share/HIFE/Backups` erhält die App Schreibzugriff auf den HA-Freigabeordner. Die allgemeine Geräteabfrage nutzt weiterhin HTTP, der Export HTTPS. [Einrichtung, Aufbewahrung und Grenzen](hive/DOCS.md)
 
 ## Automatischer Namensabgleich
@@ -66,7 +68,7 @@ Für den optionalen Speicherort `/share/HIFE/Backups` erhält die App Schreibzug
 1. Für beide Boxen **Auch für Automationen freigeben** aktivieren oder separate Zugänge unter `accounts` eintragen. Die Quelle benötigt Leserechte, das Ziel für Änderungen zusätzlich Schreibrechte.
 2. Aus dem Blueprint eine Automation erstellen. Quelle und Ziel jeweils als HA-Gerät oder per IPv4-Adresse wählen. Die Geräteauswahl erwartet genau eine MAC, die zur Haupt-MAC der Box passt. Bei abweichender Schnittstelle das Gerätefeld leeren und die IPv4-Adresse eintragen.
 3. Die Automation aktivieren und zuerst im Modus **Vorschau** ausführen. Die App startet von sich aus keinen regelmäßigen Abgleich.
-4. Das Ergebnis über die **zwei Pfeile in der Kopfzeile** prüfen. Erst danach in der App **Automatische Änderungen erlauben** aktivieren und die Automation auf Übernahme umstellen.
+4. Das Ergebnis über **Boxen → Namensabgleich** prüfen. Erst danach in der App **Automatische Änderungen erlauben** aktivieren und die Automation auf Übernahme umstellen.
 
 ### Status und Protokoll
 

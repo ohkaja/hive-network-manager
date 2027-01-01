@@ -1,4 +1,4 @@
-# HIF!E Manager 0.10.0 · Beta
+# HIF!E Manager 0.11.0 · Beta
 
 Lokale Weboberfläche für eine oder mehrere FRITZ!Boxen im gleichen Heimnetz. Die App startet ohne vorkonfigurierte Zugangsdaten. Der automatische Namensabgleich erfordert eine separat eingerichtete HA-Automation.
 
@@ -50,7 +50,7 @@ Im Ordner hive führt python -m unittest -v die Offline-Tests aus. Browserfunkti
 
 - Auf schmalen Bildschirmen zeigt die Netzwerkverwaltung Gerätekarten mit direkt erreichbarem Papierkorb.
 - Bestätigte Mesh-Schnittstellen erhalten eine Erklärung zu 2,4 und 5 GHz. Widersprüchliche Zuordnungen bleiben sichtbar.
-- Die Startseite zeigt den letzten Abgleich mit Richtung, Zeit, Ergebnis und Protokoll. Das Info-Symbol öffnet die Einrichtung mit Direktimport.
+- Die Statuszeile unter Boxen öffnet den letzten Abgleich sowie die Einrichtung mit Direktimport.
 - Die Blaupause unterstützt die HA-Geräteauswahl, alternative IPv4-Eingabe und ein eigenes Änderungslimit. Für neue Eingabefelder die Blaupause erneut importieren.
 - Neu sind IP-Freigabeliste für Boxen, erlaubte Abgleichrichtungen und Nur-Lese-Modus.
 - **Beim Update beachten** – Automatische Änderungen erfordern jetzt auch bei bestehenden Automationen die Freigabe „Automatische Änderungen erlauben“ in der App. Ohne Freigabe werden Schreibaufträge abgelehnt. Vorschauen bleiben möglich.

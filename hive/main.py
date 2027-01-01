@@ -167,7 +167,8 @@ def app_options():
         "fritzbox": ("allowed_boxes", "read_only", "accounts", "fixed_source",
                      "allowed_directions", "allow_auto_apply", "max_changes"),
         "backup": ("backup_password", "backup_storage", "backup_hours",
-                   "backup_keep", "backup_max_age"),
+                   "backup_keep", "backup_max_age", "backup_days", "backup_smb",
+                   "backup_smb_keep", "backup_smb_days"),
     }
     for section, fields in groups.items():
         values = raw.get(section, raw)
@@ -248,7 +249,7 @@ def status(focus=None, report=lambda i: None, loaded=None):
         for item in items:
             if item.get("firmware"):
                 boxes[item["host"]]["backup_version"] = item["firmware"]
-            item["backup"] = backup_info(store, item)
+            item["backup"] = backup_info(store, item, verify_smb=False)
     snapshot = (time.monotonic(), result)
     return result
 
@@ -613,13 +614,14 @@ def change(req, expect=None):
 
 
 def archive():
-    return backups.Store(folder, app_options())
+    return backups.Archive(folder, app_options())
 
 
-def backup_info(store, b):
+def backup_info(store, b, verify_smb=True):
+    targets = [store.describe(b, k, verify_smb or k == "primary") for k in store.targets()]
     return dict(auto=bool(b.get("backup_auto")), error=b.get("backup_error"),
-                pinned=bool(b.get("backup_pin")), current=store.current(b),
-                files=store.entries(b))
+                pinned=bool(b.get("backup_pin")), current=targets[0]["current"],
+                targets=targets)
 
 
 def make_backup(store, b):
@@ -630,13 +632,14 @@ def make_backup(store, b):
     check(b.get("backup_pin"), "Zertifikat zuerst bestätigen.")
     snapshot = None
     b["backup_attempt"] = int(time.time())
+    b.pop("backup_results", None)
     try:
         with connect(b, keys[h]) as c:
             inventory(c, b)
         data = backups.export(b, keys[h], store.password)
         match = re.search(rb"(?m)^FirmwareVersion=([0-9.A-Za-z_-]+)", data[:4096])
         firmware = match[1].decode() if match else b.get("backup_version", "")
-        store.save(b, data, firmware)
+        store.save_all(b, data, firmware)
         b.pop("backup_error", None)
     except Exception as exc:
         b["backup_error"] = str(exc) if isinstance(exc, Stop) else (
@@ -680,13 +683,16 @@ def backup_action(q):
     b = boxes[h]
     check(b["mac"] == q.get("mac"), "Box geändert. Ansicht aktualisieren.")
     snapshot = None
-    if action == "backup_delete":
-        store.delete(b, q["file"])
-    elif action == "backup_download":
-        from fastapi.responses import Response
-        e = store.find(b, q["file"])
-        return Response(store.read(b, e), media_type="application/octet-stream",
-                        headers={"Content-Disposition": 'attachment; filename="' + e["file"] + '"'})
+    if action in ("backup_delete", "backup_download"):
+        with store.target(q.get("destination", "primary")) as target:
+            if action == "backup_delete":
+                target.delete(b, q["file"])
+            else:
+                from fastapi.responses import Response
+                e = target.find(b, q["file"])
+                return Response(target.read(b, e), media_type="application/octet-stream",
+                                headers={"Content-Disposition": 'attachment; filename="' + e["file"] + '"'})
+
     elif action == "backup_toggle" and q.get("enabled") is False:
         b["backup_auto"] = False
         b.pop("backup_error", None)
@@ -705,7 +711,16 @@ def backup_action(q):
             b["backup_pin"] = q["pin"]
         if action == "backup_toggle":
             check(q.get("enabled") is True and h in stored, "Bitte zuerst den Box-Zugang speichern.")
-        make_backup(store, b)
+        try:
+            make_backup(store, b)
+        except Stop as exc:
+            # If only the optional copy failed, keep local automation operational.
+            if (action == "backup_toggle" and b.get("backup_results", {}).get("primary") == ""
+                    and b["backup_results"].get("smb")):
+                b["backup_auto"] = True
+                save()
+                raise Stop(str(exc) + " · Automatik ist aktiv.") from None
+            raise
         if action == "backup_toggle":
             b["backup_auto"] = True
             save()

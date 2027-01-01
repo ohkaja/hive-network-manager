@@ -4,7 +4,7 @@ Die Seitenleiste öffnet die Verwaltung über Ingress. Für die interaktive Verw
 
 ## App-Konfiguration
 
-Die normale Ansicht enthält zwei Abschnitte. Unter **FRITZ!Box-Konfiguration** stehen IP-Freigaben, Nur-Lese-Modus, Zugänge für den Namensabgleich, Quellbox, Abgleichrichtungen, Schreibfreigabe und Änderungslimit. Unter **Backupeinstellungen** stehen ausschließlich Sicherungskennwort, Speicherort, Intervall, Anzahl und maximales Alter.
+Die normale Ansicht enthält zwei Abschnitte. Unter **FRITZ!Box-Konfiguration** stehen IP-Freigaben, Nur-Lese-Modus, Zugänge für den Namensabgleich, Quellbox, Abgleichrichtungen, Schreibfreigabe und Änderungslimit. Unter **Backupeinstellungen** stehen ausschließlich Sicherungskennwort, Speicherziele, Intervall, Anzahl, Aufbewahrung und maximales Alter.
 
 Vor dem Update von 0.9.0 die bisherigen App-Optionen vertraulich sichern. Bei manueller YAML-Konfiguration die bisherigen Felder unter `fritzbox` und alle Felder mit dem Präfix `backup_` unter `backup` einrücken. Nach dem Update insbesondere Freigaben, Zugänge und Sicherungskennwort kontrollieren. Die App kann alte Optionsdateien lesen, sofern der Supervisor die bisherigen Schlüssel übermittelt.
 
@@ -24,6 +24,16 @@ Vor dem Update von 0.9.0 die bisherigen App-Optionen vertraulich sichern. Bei ma
 
 Der Export nutzt `DeviceConfig:1` mit `X_AVM-DE_GetConfigFile` über HTTPS und Digest-Anmeldung. Die allgemeine Geräteabfrage verwendet weiterhin HTTP. Falls die Box den Export ablehnt, Rechte und zusätzliche Bestätigung prüfen. Sicherheitsfunktionen der Box aktiviert lassen. Die Funktion ist mit einem lokalen HTTPS-Testserver getestet. Die Kompatibilität mit der eigenen FRITZ!OS-Version vor dem produktiven Einsatz prüfen.
 
+## SMB als zweites Ziel
+
+1. Unter **Einstellungen → System → Speicher** einen [Netzwerkspeicher](https://www.home-assistant.io/common-tasks/os/#network-storage) einrichten. Protokoll CIFS, Verwendung Share und z. B. Name `NAS`. Server, Freigabe und Zugangsdaten dort hinterlegen. Ein reines HA-Backupziel ist kein Share. Eine eigene, nur für Sicherungen zugängliche Freigabe verwenden.
+2. Unter **Backupeinstellungen** das erste Ziel auf `private` lassen. Bei „Zusätzliche SMB-Freigabe“ den Namen `NAS` eintragen. Kein UNC-Pfad, keine IP, kein Kennwort. Erlaubt sind 1 bis 63 Buchstaben (ASCII), Ziffern, Punkt, Unterstrich und Bindestrich, beginnend mit Buchstabe oder Ziffer. Leer lassen, um die zweite Kopie zu deaktivieren.
+3. Speichern und HIF!E neu starten. **Sicherungen → Jetzt sichern** wählen und beide Ziele kontrollieren. Der Export liegt unter `/data/backups/<MAC>` und `/share/NAS/HIFE/Backups/<MAC>`. Das Entfernen einer Kopie in der App betrifft nur das ausgewählte Ziel. Bereits vorhandene Dateien werden beim Aktivieren nicht nachträglich kopiert.
+
+Pro Sicherung wird die Box einmal abgefragt. HIF!E schreibt zuerst auf das erste Ziel und danach unabhängig davon auf SMB. Zum Schutz vor versehentlich lokalen Kopien muss im App-Container ein CIFS- oder SMB3-Mount am angegebenen Pfad sichtbar sein. Fehlt er, zeigt die App den Fehler. Bei einer Teilstörung bleibt die erfolgreiche Kopie erhalten. Wurde die Automatik aktiviert und nur die SMB-Kopie schlug fehl, läuft sie weiter. Nach erfolgreicher primärer Sicherung folgt der nächste SMB-Versuch im nächsten Sicherungsintervall oder per „Jetzt sichern“. Für die Prüfung vor Geräteänderungen zählt das erste Ziel.
+
+Die Anzahl gilt je Box und Ziel. Standard sind 10 Dateien am ersten Ziel und 30 auf SMB. Optional begrenzen `backup_days` und `backup_smb_days` zusätzlich die Aufbewahrung in Tagen. 0 deaktiviert die Altersgrenze. Nach einer neuen geprüften Kopie entfernt HIF!E am jeweiligen Ziel ältere Exporte, sobald eines der beiden Limits erreicht bzw. überschritten wird. Die Größenangaben basieren auf dem lokalen Dateiverzeichnis der App. Außerhalb der App gelöschte Dateien können darin noch enthalten sein. Sicherungskennwort und App-Daten aufbewahren.
+
 ## Profile und DHCP
 
 Die Boxübersicht zeigt rechts die Aktionen. Der Stift öffnet den Zugang, der Papierkorb entfernt eine Box nach Bestätigung aus der App. Das Drei-Punkte-Menü enthält verfügbare Aktionen zum Sperren und Löschen des Zugangs. Ein grauer Punkt kann auch eine gesperrte Box bedeuten. Unter „Details“ stehen weitere Angaben.
@@ -36,9 +46,9 @@ Unter „Netzwerkverwaltung“ öffnet eine Zeile die Reiter „Benamung“ und 
 
 „Löschen“ entfernt die Profile auf allen Boxen einschließlich vorhandener DHCP-Reservierungen. Die gemeinsame Vorschau führt die betroffenen Boxen und IPs auf. Bei mehrdeutiger IP oder unbekannter DHCP-Rolle wird die kombinierte Aktion gesperrt. Vor dem ersten Schreibzugriff speichert die App die geprüften Profildaten lokal in delete-*.json. Diese Dateien sind keine vollständigen Sicherungen. Die App prüft die Aufhebung und löscht reservierte Profile zuletzt. Bei einem Fehler versucht sie, die Reservierung nur am weiterhin eindeutig identifizierten ursprünglichen Profil wiederherzustellen. Bereits entfernte Profile bleiben gelöscht. Bei Verbindungsverlust oder Prozessabbruch den Zustand auf den Boxen prüfen.
 
-## Namensabgleich in der Kopfzeile
+## Namensabgleich unter Boxen
 
-Die beiden Pfeile öffnen „Status und Protokoll“ und „Informationen und Einrichtung“. Die Auswahl der Automation gilt pro Browser und verändert weder Zeitplan noch Schaltzustand. Die automatische Zuordnung verwendet die Entitäts-ID aus dem letzten Auftrag. Dazu zuerst die App auf 0.7.3 aktualisieren, danach den Blueprint erneut importieren und die Automation einmal als Vorschau ausführen. Bei älteren Blueprints die Automation im Dialog auswählen.
+Die Statuszeile über den Boxen öffnet „Status und Protokoll“ und „Informationen und Einrichtung“. Die Auswahl der Automation gilt pro Browser und verändert weder Zeitplan noch Schaltzustand. Die automatische Zuordnung verwendet die Entitäts-ID aus dem letzten Auftrag. Dazu zuerst die App auf 0.7.3 aktualisieren, danach den Blueprint erneut importieren und die Automation einmal als Vorschau ausführen. Bei älteren Blueprints die Automation im Dialog auswählen.
 
 - Grün bedeutet aktiviert. Das schließt Vorschauen ein. Die Schreibfreigabe wird separat angezeigt.
 - Rot bedeutet deaktiviert.
@@ -67,7 +77,7 @@ Mit fixed_source in den App-Optionen lässt sich die Quell-IP festlegen. Andere 
 
 1. Je Box beim Speichern „Auch für Automationen freigeben“ auswählen. Alternativ in der App-Konfiguration unter accounts je Box host, mac, user und password speichern und die App neu starten. Als mac dient die Haupt-MAC aus der Boxkarte in HIF!E Manager. Bei abweichender MAC stoppt der Auftrag. Die Zugangsdaten werden für jeden Lauf separat verwendet. Die Quelle benötigt Lesezugriff auf die Geräteeinstellungen und das Ziel zusätzlich Schreibzugriff.
 2. Die Datei blueprints/automation/hive/hive_namen.yaml aus dem Repository unter /config/blueprints/automation/hive/ speichern. Automationen neu laden, eine Automation aus der Blaupause erstellen und die installierte App HIF!E Manager auswählen.
-3. Über „Aktionen ausführen“ einmal manuell starten. Danach in HIF!E Manager unter Kopfzeile → Namensabgleich → Status und Protokoll die Vorschau ansehen. Die Aktion sendet den Auftrag asynchron. Ein erfolgreicher HA-Aufruf bestätigt nur die Übergabe. Im Bericht auf die Uhrzeit achten.
+3. Über „Aktionen ausführen“ einmal manuell starten. Danach in HIF!E Manager unter Boxen → Namensabgleich → Status und Protokoll die Vorschau ansehen. Die Aktion sendet den Auftrag asynchron. Ein erfolgreicher HA-Aufruf bestätigt nur die Übergabe. Im Bericht auf die Uhrzeit achten.
 4. Zum Schreiben zuerst die App-Freigabe aktivieren und die Betriebsart der Blaupause ändern oder in der Automation unter actions → data → input den Wert mode von preview auf apply setzen. Das äußere mode bleibt single. Der Zeitplan folgt der Home-Assistant-Zeitzone.
 
 Beispiel für einen direkten Test unter Entwicklerwerkzeuge → Aktionen

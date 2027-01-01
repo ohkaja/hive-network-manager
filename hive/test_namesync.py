@@ -49,7 +49,8 @@ class SyncTests(unittest.TestCase):
         self.assertIn("Nur-Lese", self.job()["error"])
         self.assertFalse(self.job(mode="preview")["error"])
         self.assertEqual(main.archive().config(), dict(ready=True, path="/share/HIFE/Backups",
-                                                       age=9, interval=7, keep=3))
+                                                       age=9, interval=7, keep=3, primary="Share",
+                                                       days=0, smb="", smb_keep=30, smb_days=0))
         opts["backup"]["backup_password"] = ""
         opts["backup_password"] = "previous"
         path.write_text(json.dumps(opts))
