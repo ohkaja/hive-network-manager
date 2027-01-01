@@ -1,10 +1,10 @@
 blueprint:
-  name: HIVE – FRITZ!Box-Namen abgleichen
-  description: Einseitiger Namensabgleich über die HIVE-App ab 0.4.1. Beide Zugangsdaten in den App-Optionen eintragen.
+  name: HIF!E Manager – FRITZ!Box-Namen abgleichen
+  description: Einseitiger Namensabgleich über die App HIF!E Manager ab 0.4.1. Beide Zugangsdaten in den App-Optionen eintragen.
   domain: automation
   input:
     hive_app:
-      name: Installierte HIVE-App
+      name: Installierte App HIF!E Manager
       selector:
         app: {}
     source:
