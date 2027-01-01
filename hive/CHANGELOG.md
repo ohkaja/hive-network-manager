@@ -1,3 +1,7 @@
+## 0.8.1
+
+- Die orange DHCP-Markierung steht direkt neben dem Gerätenamen. Am Desktop erscheint sie in der Spalte der zuständigen Box.
+
 ## 0.8.0
 
 - DHCP ist in der Netzwerkverwaltung integriert. Das orange DHCP-Symbol öffnet den Reiter direkt. Der neue Filter zählt auch inaktive Geräte mit Reservierung.

@@ -352,13 +352,16 @@ function list() {
     let head = [],
         body = []
     const info = r => '<b>' + esc(r.ip || 'Ohne IP') + '</b><small class="mono">' + esc(r.mac) + '</small>'
-    function addRow(r,on,act,cells,trash=false){
+    const deviceLabel=(x,lease)=>lease
+        ? '<span class="deviceLabel"><span>'+esc(name(x))+'</span>'+btn('dhcp','DHCP',x.i,'pill lease')+'</span>'
+        : esc(name(x))
+    function addRow(r,on,act,cells,trash=false,lease=false){
         const label=on?'Aktiv':'Inaktiv'
         const status='<span class="dot" role="img" aria-label="'+label+'" title="'+label+'"></span>'
         const labelTrash='Geräteprofil auf allen Boxen löschen'
         const remove=trash&&!settings.read_only?'<button type="button" class="trash" data-act="delete" data-id="'+r.i+'" title="'+labelTrash+'" aria-label="'+labelTrash+'"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg></button>':''
         body.push('<tr tabindex="0" data-id="'+r.i+'" data-act="'+act+'" class="'+(on?'online':'offline')+'">'+
-            cells.map((v,j)=>'<td data-label="'+esc(head[j])+'">'+(j===0?'<strong class="mobileName">'+esc(name(r))+'</strong>':'')+v+'</td>').join('')+'<td class="state">'+status+'</td>'+'<td class="bin">'+remove+'</td>'+'</tr>')
+            cells.map((v,j)=>'<td data-label="'+esc(head[j])+'">'+(j===0?'<strong class="mobileName">'+deviceLabel(r,lease)+'</strong>':'')+v+'</td>').join('')+'<td class="state">'+status+'</td>'+'<td class="bin">'+remove+'</td>'+'</tr>')
     }
     if (page===1) {
         head=['IP / MAC',...boxes.map(b=>b.name),'Status','']
@@ -375,7 +378,7 @@ function list() {
             if(!flags.has(filter))continue
             const tags=['diff','ip','mac'].map((key,i)=>flags.has(key)?pill(['Name','IP','MAC'][i],i?'conflict':'amber'):'').join(' ')
             const hint=flags.has('alias')&&!flags.has('mac')?pill('MAC-Hinweis','neutral'):''
-            addRow(r,on,'edit',[info(r)+(flags.has("dhcp")?btn("dhcp","DHCP",r.i,"pill lease"):"")+tags+hint,...boxes.map((b,i)=>g.filter(x=>x.b===i).map(x=>esc(name(x))+(r.ip!==x.ip?'<small>'+esc(x.ip)+'</small>':'')).join('<br>')||'—')],!g.some(managed))
+            addRow(r,on,'edit',[info(r)+tags+hint,...boxes.map((b,i)=>g.filter(x=>x.b===i).map(x=>deviceLabel(x,reserved(x))+(r.ip!==x.ip?'<small>'+esc(x.ip)+'</small>':'')).join('<br>')||'—')],!g.some(managed),flags.has('dhcp'))
         }
         document.querySelectorAll('.stats button').forEach((el,i)=>{
             el.setAttribute('aria-pressed',String(filter===filters[i]))

@@ -219,7 +219,9 @@ dialog:has(.check){width:min(720px,96vw)}
 }
 
 .stats button:last-child{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:12px}
-.pill.lease{color:#572700;background:#ffb552;border:1px solid #e48a17;font-weight:700;margin:4px 5px 0 0}
+.deviceLabel{display:flex;align-items:center;gap:6px;max-width:100%}
+.deviceLabel>span{min-width:0;white-space:normal;overflow-wrap:anywhere}
+.pill.lease{flex:none;color:#572700;background:#ffb552;border:1px solid #e48a17;font-weight:700;margin:0;padding:2px 7px;font-size:12px;line-height:16px}
 .pill.conflict{color:#98221d;background:#ffe1de}
 .deviceTabs{display:flex;border-bottom:1px solid #c8dbe5;margin-bottom:12px}
 .deviceTabs button{flex:1;border:0;border-bottom:3px solid transparent;border-radius:0}
