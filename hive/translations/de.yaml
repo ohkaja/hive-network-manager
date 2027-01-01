@@ -1,44 +1,50 @@
 configuration:
-  accounts:
-    name: FRITZ!Box-Zugänge für Automationen
-    description: Nur für den automatischen Abgleich. Diese Zugänge gelten auch nach einem Neustart.
+  fritzbox:
+    name: FRITZ!Box-Konfiguration
     fields:
-      host:
-        name: IPv4-Adresse
-      user:
-        name: FRITZ!Box-Benutzer
-      mac:
-        name: Haupt-MAC der Box
-      password:
-        name: FRITZ!Box-Kennwort
-  max_changes:
-    name: Maximale Änderungen pro Lauf
-    description: Bei Überschreitung stoppt der gesamte Lauf vor dem ersten Schreibzugriff.
-  fixed_source:
-    name: Feste Quellbox
-    description: Nur Automationen mit dieser Quell-IP zulassen. Leer lassen für freie Wahl.
-  allowed_boxes:
-    name: IP-Freigabeliste für FRITZ!Boxen
-    description: Nur diese Boxen ansprechen. IPv4-Adressen durch Komma trennen. Leer erlaubt alle unterstützten privaten Box-Adressen. Der Zugang zur Oberfläche erfolgt über Home Assistant.
-  allowed_directions:
-    name: Erlaubte Abgleichrichtungen
-    description: Je Paar Quelle>Ziel mit IPv4-Adressen, mehrere Paare mit Komma trennen. Leer schränkt die Richtung nicht zusätzlich ein.
-  read_only:
-    name: Nur-Lese-Modus
-    description: Änderungen an FRITZ!Boxen in der Oberfläche und über Automationen sperren. Lokale Zugänge bleiben verwaltbar.
-  allow_auto_apply:
-    name: Automatische Änderungen erlauben
-    description: Nur nach erfolgreicher Vorschau aktivieren. Auch bestehende Automationen benötigen diese Freigabe. Der Nur-Lese-Modus hat Vorrang.
-  backup_password:
-    name: Sicherungskennwort
-    description: Mindestens 12 Zeichen. Für die Wiederherstellung separat aufbewahren. Alte Dateien behalten ihr ursprüngliches Kennwort.
-  backup_storage:
-    name: Speicherort
-    description: private für /data/backups oder share für /share/HIFE/Backups. Alte Dateien bleiben beim Wechsel am bisherigen Ort.
-  backup_hours:
-    name: Sicherungsintervall in Stunden
-  backup_keep:
-    name: Sicherungen je Box und Speicherort
-    description: Nach erfolgreicher Sicherung werden ältere Dateien oberhalb dieses Limits gelöscht.
-  backup_max_age:
-    name: Maximales Alter für eine aktuelle Sicherung in Stunden
+      allowed_boxes:
+        name: IP-Freigabeliste für FRITZ!Boxen
+        description: Nur diese Boxen ansprechen. IPv4-Adressen durch Komma trennen. Leer erlaubt alle unterstützten privaten Box-Adressen. Der Zugang zur Oberfläche erfolgt über Home Assistant.
+      read_only:
+        name: Nur-Lese-Modus
+        description: Änderungen an FRITZ!Boxen in der Oberfläche und über Automationen sperren. Lokale Zugänge bleiben verwaltbar.
+      accounts:
+        name: FRITZ!Box-Zugänge für Automationen
+        description: Nur für den automatischen Abgleich. Diese Zugänge gelten auch nach einem Neustart.
+        fields:
+          host:
+            name: IPv4-Adresse
+          user:
+            name: FRITZ!Box-Benutzer
+          mac:
+            name: Haupt-MAC der Box
+          password:
+            name: FRITZ!Box-Kennwort
+      fixed_source:
+        name: Feste Quellbox
+        description: Nur Automationen mit dieser Quell-IP zulassen. Leer lassen für freie Wahl.
+      allowed_directions:
+        name: Erlaubte Abgleichrichtungen
+        description: Je Paar Quelle>Ziel mit IPv4-Adressen, mehrere Paare mit Komma trennen. Leer schränkt die Richtung nicht zusätzlich ein.
+      allow_auto_apply:
+        name: Automatische Änderungen erlauben
+        description: Nur nach erfolgreicher Vorschau aktivieren. Auch bestehende Automationen benötigen diese Freigabe. Der Nur-Lese-Modus hat Vorrang.
+      max_changes:
+        name: Maximale Änderungen pro Lauf
+        description: Bei Überschreitung stoppt der gesamte Lauf vor dem ersten Schreibzugriff.
+  backup:
+    name: Backupeinstellungen
+    fields:
+      backup_password:
+        name: Sicherungskennwort
+        description: Leer lassen, wenn keine Sicherungen benötigt werden. Sonst mindestens 8 Zeichen. Alte Dateien behalten ihr ursprüngliches Kennwort.
+      backup_storage:
+        name: Speicherort
+        description: private für /data/backups oder share für /share/HIFE/Backups. Alte Dateien bleiben beim Wechsel am bisherigen Ort.
+      backup_hours:
+        name: Sicherungsintervall in Stunden
+      backup_keep:
+        name: Sicherungen je Box und Speicherort
+        description: Nach erfolgreicher Sicherung werden ältere Dateien oberhalb dieses Limits gelöscht.
+      backup_max_age:
+        name: Maximales Alter für eine aktuelle Sicherung in Stunden
