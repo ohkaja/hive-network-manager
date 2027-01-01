@@ -38,9 +38,16 @@ class BackupTests(unittest.TestCase):
                 self.assertEqual(str(url), "https://127.0.0.1:49443/export?x=a%2Fb&x=3+4")
         self.assertEqual(self.target("/export").raw_path, b"/export")
 
+    def test_download_port(self):
+        for port in (34629, 53121, 65535):
+            target = self.target(f"https://fritz.box:{port}/cfg?sid=demo")
+            self.assertEqual(str(target), f"https://127.0.0.1:{port}/cfg?sid=demo")
+        with self.assertRaises(Stop):
+            self.target("https://example.org:34629/cfg?sid=demo")
+
     def test_invalid_export_targets(self):
         for raw in ("", "//example.org/x", "https://example.org/export",
-                    "https://fritz.box@other/x", "https://fritz.box:3000/x",
+                    "https://fritz.box@other/x", "https://fritz.box:22/x", "https://fritz.box:0/x", "https://fritz.box:65536/x",
                     "https://fritz.box:bad/x", "https://fritz.box//other",
                     "ftp://fritz.box/file", "/../../path", "https://[bad", "/x#bad"):
             with self.subTest(raw=raw), self.assertRaises(Stop) as err:
@@ -115,6 +122,7 @@ class BackupTests(unittest.TestCase):
                 if self.path == "/tr64desc.xml":
                     self.answer(f'<root><service><serviceType>{backups.URN}</serviceType><controlURL>/upnp/control/deviceconfig</controlURL></service></root>'.encode())
                 elif self.path == "/download?sid=demo":
+                    self.server.downloaded = True
                     self.answer(DATA)
                 else:
                     self.send_error(404)
@@ -140,6 +148,35 @@ class BackupTests(unittest.TestCase):
                                     "http://test:49000/download?sid=demo"):
                         server.target = address
                         self.assertEqual(backups.export(b,"test","secret"),DATA)
+                    with HTTPServer(("127.0.0.1",0),Stub) as second:
+                        second.socket = ctx.wrap_socket(second.socket,server_side=True)
+                        worker = threading.Thread(target=second.serve_forever,daemon=True)
+                        worker.start()
+                        try:
+                            server.target=f"https://fritz.box:{second.server_port}/download?sid=demo"
+                            self.assertEqual(backups.export(b,"test","secret"),DATA)
+                            self.assertTrue(second.downloaded)
+                        finally:
+                            second.shutdown()
+                            worker.join()
+                    other_pem = str(self.root / "other.pem")
+                    subprocess.run(["openssl","req","-newkey","rsa:2048","-nodes","-x509","-days","1",
+                                    "-subj","/CN=other","-keyout",other_pem,"-out",other_pem],
+                                   check=True,stderr=subprocess.PIPE)
+                    with HTTPServer(("127.0.0.1",0),Stub) as other:
+                        different = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+                        different.load_cert_chain(other_pem)
+                        other.socket = different.wrap_socket(other.socket,server_side=True)
+                        worker = threading.Thread(target=other.serve_forever,daemon=True)
+                        worker.start()
+                        try:
+                            server.target=f"https://127.0.0.1:{other.server_port}/download?sid=demo"
+                            with self.assertRaisesRegex(Stop,"Zertifikat"):
+                                backups.export(b,"test","secret")
+                            self.assertFalse(getattr(other, "downloaded", False))
+                        finally:
+                            other.shutdown()
+                            worker.join()
                     server.target="https://example.org:49443/other"
                     with self.assertRaisesRegex(Stop,"Downloadziel"):
                         backups.export(b,"test","abc")

@@ -2,7 +2,7 @@ const $ = s => document.querySelector(s),
     esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';')
 const pages = ['FRITZ!Box-Verwaltung', 'Netzwerkverwaltung']
 const icons = ['M3 13h18v7H3z M6 16h1m3 0h1m6-3V8m-4-2q4-4 8 0m-6 3q2-2 4 0', 'M9 3h6v5H9z M3 16h6v5H3z M15 16h6v5h-6z M12 8v4H6v4m6-4h6v4']
-pages.push('Netzwerkübersicht')
+pages.push('Netzwerkübersicht','Sicherungen')
 icons.push('M9 2h6v5H9z M12 7v4H4v5m8-5h8v5m-8-5v5M1 16h6v5H1z M9 16h6v5H9z M17 16h6v5h-6z')
 icons.push('M4 3h13l4 4v14H3V3h1M7 3v6h10V3M7 21v-8h10v8M14 5v2')
 let assistant=false,maps={},view='',zoom=90,folded=new Set(),mapFilter='all',expanded=false
@@ -111,7 +111,7 @@ async function run(fn) {
         await fn()
     } catch (e) {
         const message=e.message || 'Anfrage fehlgeschlagen.'
-        const context=$('#form h2')?.textContent || pages[page]
+        const context=(dialog.open && $('#form h2')?.textContent) || pages[page] || 'HIF!E Manager'
         const reason=message.replace(/^[0-9.]+ · /,'')
         const exportError=/Downloadziel|Exportadresse|Exportpfad|Exportdownload/.test(reason)
         const hint=exportError?'Keine neue Sicherung erstellt. Bestehende Sicherungen bleiben erhalten.':'Bei Änderungen die Ansicht aktualisieren und Zuordnung prüfen.'
@@ -417,7 +417,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenus(true)})
 document.addEventListener('focusin',e=>{if(!e.target.closest('.boxTools'))closeMenus()})
 
 function render() {
-    $('nav').innerHTML = (assistant?[...pages,'Sicherungen']:pages).map((t, i) => '<button data-act="page" data-id="' + i + '" class="' + (page === i ? 'on' : '') + '">' + icon(i) + t + '</button>').join('')
+    $('nav').innerHTML = (assistant?pages:pages.slice(0,3)).map((t, i) => '<button data-act="page" data-id="' + i + '" class="' + (page === i ? 'on' : '') + '">' + icon(i) + t + '</button>').join('')
     if(page===3){$('#content').innerHTML=backupView();return}
     const online = boxes.filter(b => !b.locked),
         dhcp = online.filter(b => b.dhcp === true)

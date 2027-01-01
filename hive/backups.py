@@ -41,7 +41,7 @@ def check_file(data):
 
 
 def download_target(root, box):
-    """Treat the SOAP URL as a resource locator, never as connection settings."""
+    """Keep the pinned box address, but use the export service port from SOAP."""
     values = [(node.text or "").strip() for node in root.iter()
               if node.tag.rsplit("}", 1)[-1].lower() == "newx_avm-de_configfileurl"]
     check(len(values) == 1 and values[0],
@@ -72,19 +72,22 @@ def download_target(root, box):
                 pass
         check(hostname in aliases or re.fullmatch(r"[a-z0-9_-]+\.fritz\.box", hostname),
               f"Unbekannter Host im Downloadziel ({u.scheme.upper()}, Port {port or 'ohne Angabe'}).")
-        check(port in (None, PORT, 443, 49000, 80),
+        check(port in (None, 443, 80) or 1024 <= port <= 65535,
               f"Unerwarteter Port im Downloadziel ({port}).")
     check(u.path and u.path != "/" and not u.path.startswith("//")
           and not any(x in (".", "..") for x in u.path.split("/")),
           "Downloadziel hat keinen gültigen Exportpfad.")
     # Keep escaping, ordering and duplicates in the short-lived query intact.
-    base = httpx.URL(f"https://{host}:{PORT}")
+    # The temporary HTTPS server can listen on a separate port. Never
+    # resolve an alias or carry credentials over plain HTTP.
+    download_port = PORT if port in (None, 80, 49000) else port
+    base = httpx.URL(f"https://{host}:{download_port}")
     path = "/" + u.path.lstrip("/")
     try:
         target = base.copy_with(path=path, query=u.query.encode("ascii") if u.query else None)
     except (ValueError, httpx.InvalidURL):
         raise Stop("Downloadziel hat ein ungültiges Pfadformat.") from None
-    check((target.scheme, target.host, target.port) == ("https", host, PORT),
+    check((target.scheme, target.host, target.port or 443) == ("https", host, download_port),
           "Downloadziel weicht von der ausgewählten Box ab.")
     return target
 
@@ -124,7 +127,7 @@ def export(box, login, password):
               (" (" + code + ")" if code.isdigit() else "") + ". Rechte und Bestätigung prüfen.")
         target = download_target(root, box)
         data = bytearray()
-        with client.stream("GET", target) as resp:
+        with client.stream("GET", target, auth=httpx.DigestAuth(box["user"], login)) as resp:
             check(resp.status_code == 200,
                   f"Exportdownload abgelehnt (HTTP {resp.status_code}). Keine Weiterleitung ausgeführt.")
             for chunk in resp.iter_bytes():

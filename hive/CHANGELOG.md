@@ -1,3 +1,8 @@
+## 0.9.3
+
+- Der Export verwendet den von der FRITZ!Box gemeldeten separaten Downloadport. Ziel-IP, HTTPS und die Prüfung des TR-064-Zertifikats bleiben verbindlich.
+- Der Fehlerdialog auf der Sicherungsseite zeigt „Sicherungen“ statt „undefined“.
+
 ## 0.9.2
 
 - Der TR-064-Export unterstützt auch relative Pfade, lokale Boxnamen und Adressen ohne Port. Der Download bleibt an die ausgewählte Box, HTTPS und das bestätigte Zertifikat gebunden.
