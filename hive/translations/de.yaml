@@ -17,3 +17,15 @@ configuration:
   fixed_source:
     name: Feste Quellbox
     description: Nur Automationen mit dieser Quell-IP zulassen. Leer lassen für freie Wahl.
+  allowed_boxes:
+    name: IP-Freigabeliste für FRITZ!Boxen
+    description: Nur diese Boxen ansprechen. IPv4-Adressen durch Komma trennen. Leer erlaubt alle unterstützten privaten Box-Adressen. Der Zugang zur Oberfläche erfolgt über Home Assistant.
+  allowed_directions:
+    name: Erlaubte Abgleichrichtungen
+    description: Je Paar Quelle>Ziel mit IPv4-Adressen, mehrere Paare mit Komma trennen. Leer schränkt die Richtung nicht zusätzlich ein.
+  read_only:
+    name: Nur-Lese-Modus
+    description: Änderungen an FRITZ!Boxen in der Oberfläche und über Automationen sperren. Lokale Zugänge bleiben verwaltbar.
+  allow_auto_apply:
+    name: Automatische Änderungen erlauben
+    description: Nur nach erfolgreicher Vorschau aktivieren. Auch bestehende Automationen benötigen diese Freigabe. Der Nur-Lese-Modus hat Vorrang.
