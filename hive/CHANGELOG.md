@@ -1,3 +1,8 @@
+## 0.9.2
+
+- Der TR-064-Export unterstützt auch relative Pfade, lokale Boxnamen und Adressen ohne Port. Der Download bleibt an die ausgewählte Box, HTTPS und das bestätigte Zertifikat gebunden.
+- Bei abgelehnten Exportadressen nennt die App den Grund, ohne den Downloadlink oder die Sitzungskennung anzuzeigen.
+
 ## 0.9.1
 
 Die App-Konfiguration enthält die beiden Abschnitte „FRITZ!Box-Konfiguration“ und „Backupeinstellungen“. Vor dem Update die bisherigen Optionen sichern und anschließend beide Abschnitte kontrollieren.

@@ -1,5 +1,6 @@
 """Configuration exports. No restore function and no credentials in the UI response."""
 import hashlib
+import ipaddress
 import json
 import os
 import re
@@ -39,6 +40,55 @@ def check_file(data):
           "Unvollständige oder unbekannte Exportdatei. Bisherige Sicherungen bleiben erhalten.")
 
 
+def download_target(root, box):
+    """Treat the SOAP URL as a resource locator, never as connection settings."""
+    values = [(node.text or "").strip() for node in root.iter()
+              if node.tag.rsplit("}", 1)[-1].lower() == "newx_avm-de_configfileurl"]
+    check(len(values) == 1 and values[0],
+          "TR-064 liefert keine eindeutige Exportadresse. Rechte und Bestätigung prüfen.")
+    raw = values[0]
+    check(not re.search(r"[\x00-\x20\x7f\\#]", raw) and not raw.startswith("//"),
+          "Downloadziel enthält unzulässige Zeichen oder einen Netzwerkpfad.")
+    try:
+        u = urlsplit(raw)
+        port = u.port
+        hostname = (u.hostname or "").lower().rstrip(".")
+    except ValueError:
+        raise Stop("Downloadziel hat ein ungültiges Adressformat.") from None
+    host = box["host"]
+    if u.scheme or u.netloc:
+        check(u.scheme in ("https", "http") and hostname and "@" not in u.netloc,
+              "Downloadziel hat ein unerwartetes Protokoll oder eingebettete Zugangsdaten.")
+        name = str(box.get("name") or "").lower().rstrip(".")
+        aliases = {host, "fritz.box", "fritzbox", "169.254.1.1"}
+        if re.fullmatch(r"[a-z0-9_-]+", name):
+            aliases.update((name, name + ".fritz.box"))
+        if ":" in hostname:
+            try:
+                addr = ipaddress.IPv6Address(hostname)
+                if addr.is_link_local or addr in ipaddress.IPv6Network("fc00::/7"):
+                    aliases.add(hostname)
+            except ValueError:
+                pass
+        check(hostname in aliases or re.fullmatch(r"[a-z0-9_-]+\.fritz\.box", hostname),
+              f"Unbekannter Host im Downloadziel ({u.scheme.upper()}, Port {port or 'ohne Angabe'}).")
+        check(port in (None, PORT, 443, 49000, 80),
+              f"Unerwarteter Port im Downloadziel ({port}).")
+    check(u.path and u.path != "/" and not u.path.startswith("//")
+          and not any(x in (".", "..") for x in u.path.split("/")),
+          "Downloadziel hat keinen gültigen Exportpfad.")
+    # Keep escaping, ordering and duplicates in the short-lived query intact.
+    base = httpx.URL(f"https://{host}:{PORT}")
+    path = "/" + u.path.lstrip("/")
+    try:
+        target = base.copy_with(path=path, query=u.query.encode("ascii") if u.query else None)
+    except (ValueError, httpx.InvalidURL):
+        raise Stop("Downloadziel hat ein ungültiges Pfadformat.") from None
+    check((target.scheme, target.host, target.port) == ("https", host, PORT),
+          "Downloadziel weicht von der ausgewählten Box ab.")
+    return target
+
+
 def export(box, login, password):
     host = box["host"]
     pin = box.get("backup_pin")
@@ -72,16 +122,11 @@ def export(box, login, password):
         code = root.findtext(".//{*}errorCode", "")
         check(r.status_code == 200 and not code, "TR-064-Export abgelehnt" +
               (" (" + code + ")" if code.isdigit() else "") + ". Rechte und Bestätigung prüfen.")
-        url = root.findtext(".//{*}NewX_AVM-DE_ConfigFileUrl", "")
-        u = urlsplit(url)
-        check(u.scheme == "https" and u.hostname in (host, "fritz.box")
-              and u.port == PORT and not u.username and not u.password
-              and u.path.startswith("/") and not u.path.startswith("//") and not u.fragment,
-              "Unerwartetes Downloadziel. Export gestoppt.")
-        target = httpx.URL(f"https://{host}:{PORT}").copy_with(path=u.path, query=u.query.encode())
+        target = download_target(root, box)
         data = bytearray()
         with client.stream("GET", target) as resp:
-            check(resp.status_code == 200, "Download abgelehnt oder abgelaufen.")
+            check(resp.status_code == 200,
+                  f"Exportdownload abgelehnt (HTTP {resp.status_code}). Keine Weiterleitung ausgeführt.")
             for chunk in resp.iter_bytes():
                 check(len(data) + len(chunk) <= LIMIT, "Export zu groß.")
                 data.extend(chunk)

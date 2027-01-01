@@ -113,7 +113,9 @@ async function run(fn) {
         const message=e.message || 'Anfrage fehlgeschlagen.'
         const context=$('#form h2')?.textContent || pages[page]
         const reason=message.replace(/^[0-9.]+ · /,'')
-        outcome(false,reason,[context+' · '+new Date().toLocaleTimeString('de-DE'),message,'Bei Änderungen die Ansicht aktualisieren und Zuordnung prüfen.'])
+        const exportError=/Downloadziel|Exportadresse|Exportpfad|Exportdownload/.test(reason)
+        const hint=exportError?'Keine neue Sicherung erstellt. Bestehende Sicherungen bleiben erhalten.':'Bei Änderungen die Ansicht aktualisieren und Zuordnung prüfen.'
+        outcome(false,reason,[context+' · '+new Date().toLocaleTimeString('de-DE'),message,hint])
     } finally {
         busy = false;
         document.body.classList.remove('wait');

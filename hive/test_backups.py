@@ -24,6 +24,29 @@ class BackupTests(unittest.TestCase):
         self.root = Path(tmp.name)
         self.store = backups.Store(self.root, dict(backup_keep=2, backup_password="test-password!"))
 
+    def target(self, raw):
+        root = backups.ET.Element("response")
+        backups.ET.SubElement(root, "{urn:test}NewX_AVM-DE_ConfigFileURL").text = raw
+        return backups.download_target(root, BOX)
+
+    def test_local_export_variants(self):
+        for prefix in ("", "/", "https://fritz.box/", "https://test:49443/",
+                       "https://test.fritz.box./", "http://127.0.0.1:49000/",
+                       "https://169.254.1.1:49443/", "https://[fd00::1]:49443/"):
+            with self.subTest(prefix=prefix):
+                url = self.target("  " + prefix + "export?x=a%2Fb&x=3+4  ")
+                self.assertEqual(str(url), "https://127.0.0.1:49443/export?x=a%2Fb&x=3+4")
+        self.assertEqual(self.target("/export").raw_path, b"/export")
+
+    def test_invalid_export_targets(self):
+        for raw in ("", "//example.org/x", "https://example.org/export",
+                    "https://fritz.box@other/x", "https://fritz.box:3000/x",
+                    "https://fritz.box:bad/x", "https://fritz.box//other",
+                    "ftp://fritz.box/file", "/../../path", "https://[bad", "/x#bad"):
+            with self.subTest(raw=raw), self.assertRaises(Stop) as err:
+                self.target(raw + "?sid=private")
+            self.assertNotIn("private", str(err.exception))
+
     def test_password_minimum(self):
         for length, ready in [(0, False), (7, False), (8, True), (12, True)]:
             with self.subTest(length=length):
@@ -113,6 +136,10 @@ class BackupTests(unittest.TestCase):
                     b=dict(BOX,backup_pin=backups.certificate(BOX["host"]))
                     self.assertEqual(backups.export(b,"test","a&b<abc"),DATA)
                     self.assertIn(b"a&amp;b&lt;abc",server.body)
+                    for address in ("/download?sid=demo", "https://fritz.box/download?sid=demo",
+                                    "http://test:49000/download?sid=demo"):
+                        server.target = address
+                        self.assertEqual(backups.export(b,"test","secret"),DATA)
                     server.target="https://example.org:49443/other"
                     with self.assertRaisesRegex(Stop,"Downloadziel"):
                         backups.export(b,"test","abc")
