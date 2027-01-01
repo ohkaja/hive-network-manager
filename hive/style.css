@@ -111,3 +111,33 @@ dialog:has(.check){width:min(720px,96vw)}
 
 .finding.neutral,.pill.neutral{background:#edf5fc;border-color:#cddfed;color:#215b86}
 #list .neutral{margin-top:5px}
+
+.sync h3{margin:0;overflow-wrap:anywhere}
+.sync .info{width:34px;height:34px;padding:0;border:1px solid #cdd7de;background:#f0f3f5;border-radius:50%;font:bold 20px Georgia;color:#556370}
+.sync .line,.sync .route{margin:12px 0 4px}
+.counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:15px 0}
+.counts div{background:#f1f6fa;padding:10px;border-radius:6px;overflow-wrap:anywhere}
+.counts b{font-size:20px;color:#115478}
+.links{display:flex;flex-wrap:wrap;gap:14px;margin-top:18px}
+.links a{color:#075b86;font-weight:600}
+#form li{margin-bottom:9px}
+.mobileName{display:none}
+#content{container-type:inline-size}
+@container(max-width:740px){
+ #list .sheet,#list table,#list tbody{display:block;width:100%;min-width:0;border:0;background:transparent;overflow:visible;box-shadow:none}
+ #list thead{display:none}
+ #list tbody tr{background:var(--fill);display:grid;grid-template-columns:minmax(0,1fr) 24px 44px;border:1px solid #d6e0e9;border-radius:10px;overflow:hidden;padding:10px 12px;margin:0 0 10px;align-items:start;gap:4px}
+ #list tbody tr:focus-visible,#list tbody tr:hover{background:var(--hover)}
+ #list tbody tr td{display:block;grid-column:1/-1;width:auto;min-width:0;padding:0;border:0;white-space:normal;overflow-wrap:anywhere}
+ #list tbody tr td:first-child{grid-column:1;grid-row:1}
+ #list tbody tr td.state{grid-column:2;grid-row:1;padding-top:12px}
+ #list tbody tr td.bin{grid-column:3;grid-row:1}
+ #list .trash{width:44px;height:44px}
+ #list td small{white-space:normal;overflow-wrap:anywhere}
+ #list .mobileName{display:block;font-size:16px;margin-bottom:4px;color:#123e57}
+ #list td:first-child b{font-weight:500;font-size:14px}
+ #list td:not(:first-child):not(.state):not(.bin){border-top:1px solid #60798826;padding-top:5px;font-size:14px}
+ #list td:not(:first-child):not(.state):not(.bin)::before{content:attr(data-label);font-size:12px;color:#486172;display:block}
+ .counts{grid-template-columns:1fr 1fr}
+ .tools input,.tools select{max-width:100%;min-width:0}
+}

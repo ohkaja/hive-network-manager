@@ -337,6 +337,17 @@ class MacTests(unittest.TestCase):
         self.b["ip"] = "192.168.10.81"
         self.assertEqual(len(self.notes("mac")), 2)
 
+    def test_dual_band_disjoint(self):
+        self.a["maclist"] = ""
+        self.b.update(mac=self.addresses[1], maclist="")
+        self.boxes[0]["_graph"] = dict(nodes=[dict(role="repeater",
+            mac=self.a["mac"], aliases=[self.b["mac"]])])
+        self.assertEqual(len(self.notes("mesh")), 2)
+        self.assertIn(self.b["mac"].replace(":", ""),self.boxes[0]["mesh_peers"][self.a["UID"]])
+        self.b["ip"] = "192.168.10.81"
+        self.notes("mesh")
+        self.assertFalse(self.boxes[0]["mesh_peers"])
+
     def test_shelly_id_warning(self):
         self.a["name"] = "ShellyPlusPlugS-020000770001"
         self.assertIn(self.addresses[1], self.notes("alias")[0])

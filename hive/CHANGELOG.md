@@ -1,3 +1,12 @@
+## 0.7.0
+
+- Auf schmalen Bildschirmen zeigen Netzwerk und DHCP Gerätekarten mit direkt erreichbarem Papierkorb.
+- Bestätigte Mesh-Schnittstellen erhalten eine Erklärung zu 2,4 und 5 GHz. Widersprüchliche Zuordnungen bleiben sichtbar.
+- Die Startseite zeigt den letzten Abgleich mit Richtung, Zeit, Ergebnis und Protokoll. Das Info-Symbol öffnet die Einrichtung mit Direktimport.
+- Die Blaupause unterstützt die HA-Geräteauswahl, alternative IPv4-Eingabe und ein eigenes Änderungslimit. Für neue Eingabefelder die Blaupause erneut importieren.
+- Neu sind IP-Freigabeliste für Boxen, erlaubte Abgleichrichtungen und Nur-Lese-Modus.
+- **Beim Update beachten** – Automatische Änderungen erfordern jetzt auch bei bestehenden Automationen die Freigabe „Automatische Änderungen erlauben“ in der App. Ohne Freigabe werden Schreibaufträge abgelehnt. Vorschauen bleiben möglich.
+
 ## 0.6.2
 
 - Mehrere MAC-Adressen eines Profils lösen allein keinen Konflikt mehr aus. Listen werden unabhängig von Reihenfolge, Schreibweise und Duplikaten verglichen.

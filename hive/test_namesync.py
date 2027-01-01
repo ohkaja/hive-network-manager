@@ -29,7 +29,7 @@ class SyncTests(unittest.TestCase):
 
     def save(self, n=10):
         (main.folder / "options.json").write_text(
-            json.dumps(dict(accounts=self.accounts, max_changes=n))
+            json.dumps(dict(accounts=self.accounts, max_changes=n, allow_auto_apply=True))
         )
 
     def job(self, **params):
@@ -54,6 +54,43 @@ class SyncTests(unittest.TestCase):
             self.assertTrue(self.job(source=self.dst, target=self.src)["error"])
             connect.assert_not_called()
         self.assertFalse(self.job(mode="preview")["error"])
+
+    def test_device_selection(self):
+        src, dst = ["mac/" + entry["mac"].lower() for entry in self.accounts]
+        result = self.job(source=src, target=dst, mode="preview")
+        self.assertFalse(result["error"])
+        self.assertEqual((result["source"], result["target"]), (self.src, self.dst))
+        self.assertEqual(result["checked"], result["same"]+len(result["changes"])+len(result["skipped"]))
+        with patch.object(main, "connect") as conn:
+            for value in ("mac/invalid", "mac/02:00:00:00:00:FE", dst):
+                self.assertTrue(self.job(source=value)["error"])
+            conn.assert_not_called()
+
+    def test_policy_blocks_before_login(self):
+        path = main.folder / "options.json"
+        for policy in ({}, {"read_only":True,"allow_auto_apply":True},
+                       {"allowed_boxes":self.src,"allow_auto_apply":True},
+                       {"allowed_directions":self.dst+">"+self.src,"allow_auto_apply":True}):
+            path.write_text(json.dumps(dict(accounts=self.accounts, **policy)))
+            with patch.object(main, "connect") as conn:
+                self.assertTrue(self.job()["error"])
+                conn.assert_not_called()
+        path.write_text(json.dumps(dict(accounts=self.accounts, read_only=True,
+            allowed_boxes=self.src+", "+self.dst, allowed_directions=self.src+" > "+self.dst)))
+        self.assertFalse(self.job(mode="preview")["error"])
+        with patch.object(main, "ha", True), patch.object(main,"connect") as conn:
+            with self.assertRaises(main.Stop):
+                main.change({})
+            path.write_text(json.dumps(dict(allowed_boxes=self.src)))
+            for action in ("add","dns","detail"):
+                with self.assertRaises(main.Stop):
+                    main.dispatch(dict(action=action, host=self.dst))
+            conn.assert_not_called()
+
+    def test_blueprint_limit(self):
+        self.assertEqual(self.job(mode="preview",max_changes=2)["limit"],2)
+        self.assertEqual(self.job(mode="preview",max_changes=99)["limit"],10)
+        self.assertTrue(self.job(max_changes=True)["error"])
 
     def test_preview(self):
         before = deepcopy(simulation.db)

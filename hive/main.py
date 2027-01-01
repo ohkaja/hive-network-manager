@@ -158,10 +158,36 @@ def inventory(c, b):
     return rows
 
 
+def policy():
+    if not ha:
+        return {}
+    options = json.loads((folder / "options.json").read_text(encoding="utf8"))
+    return {k: options[k] for k in ("allowed_boxes", "allowed_directions", "read_only",
+            "allow_auto_apply", "max_changes", "fixed_source") if k in options}
+
+
+def allowed(host, options):
+    value = options.get("allowed_boxes") or ""
+    return not value.strip() or host in [s.strip() for s in value.split(",")]
+
+
+def last_sync():
+    path = folder / "sync.json"
+    if ha and path.exists():
+        try:
+            return json.loads(path.read_text(encoding="utf8"))
+        except (OSError, ValueError):
+            return {"error": "Protokoll nicht lesbar.", "changes": [], "skipped": [], "same": 0}
+
+
 def status(focus=None, report=lambda i: None, loaded=None):
+    settings = policy()
     def read(pair):
         h, b = pair
         item = dict(b, rows=[], locked=h not in keys, remembered=h in stored)
+        if not allowed(h, settings):
+            item.update(locked=True, error="Box durch IP-Freigabeliste gesperrt.")
+            return item
         if h in keys:
             try:
                 if h == focus:
@@ -192,6 +218,7 @@ def status(focus=None, report=lambda i: None, loaded=None):
     resolve(items)
     global snapshot
     result = dict(boxes=items, demo=demo, maps=views(items), assistant=ha,
+                  settings=settings, sync=last_sync(),
                   captured=int(time.time() * 1000))
     snapshot = (time.monotonic(), result)
     return result
@@ -382,6 +409,8 @@ def inspect_target(c, b, req, target, rows=None):
 
 
 def change(req, expect=None):
+    settings = policy()
+    check(not settings.get("read_only"), "Nur-Lese-Modus aktiv. Änderungen an Boxen sind gesperrt.")
     targets = req["targets"]
     check(
         0 < len(targets) <= len(boxes)
@@ -400,7 +429,9 @@ def change(req, expect=None):
         requested = {t["box"]: t for t in targets}
         check(requested.keys() <= boxes.keys(), "Boxliste geändert. Neu laden.")
         # Discover missing or unexpected matches even on boxes hidden by the UI filter.
-        for h in (boxes if deleting else requested):
+        hosts = boxes if deleting else requested
+        check(all(allowed(h, settings) for h in hosts), "Box durch IP-Freigabeliste gesperrt.")
+        for h in hosts:
             b = boxes[h]
             t = requested.get(h)
             try:
@@ -478,12 +509,7 @@ def dispatch(q, report=lambda i: None):
     if action in ("apply", "lock", "remove", "forget", "add", "status"):
         snapshot = None
     if action == "sync_report":
-        path = folder / "sync.json"
-        return {
-            "report": json.loads(path.read_text(encoding="utf8"))
-            if ha and path.exists()
-            else None
-        }
+        return {"report": last_sync()}
     if action == "status":
         return status()
     if action == "preview":
@@ -498,6 +524,8 @@ def dispatch(q, report=lambda i: None):
             check(q.get("mesh_confirm") is True, "Aktive Mesh-Verbindung nicht bestätigt.")
         return change(item[1], item[2])
     h = str(ip(q["host"]))
+    if action not in ("remove", "lock", "forget"):
+        check(allowed(h, policy()), "Box durch IP-Freigabeliste gesperrt.")
     if action == "dns":
         check(
             h in keys and re.fullmatch("[A-Za-z0-9-]{1,63}", q["name"]),

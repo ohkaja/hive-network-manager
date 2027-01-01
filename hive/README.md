@@ -1,4 +1,4 @@
-# HIF!E Manager 0.6.2 · Beta
+# HIF!E Manager 0.7.0 · Beta
 
 Lokale Weboberfläche für eine oder mehrere FRITZ!Boxen im gleichen Heimnetz. Die App startet ohne vorkonfigurierte Zugangsdaten. Der automatische Namensabgleich erfordert eine separat eingerichtete HA-Automation.
 
@@ -43,6 +43,15 @@ Im Ordner hive führt python -m unittest -v die Offline-Tests aus. Browserfunkti
 - https://contributors.home-assistant.io/apps/reference/configuration/
 - https://fritz.support/resources/TR-064_LAN_Host_Config_Management.pdf
 - https://fritz.support/resources/TR-064_First_Steps.pdf
+
+## 0.7.0
+
+- Auf schmalen Bildschirmen zeigen Netzwerk und DHCP Gerätekarten mit direkt erreichbarem Papierkorb.
+- Bestätigte Mesh-Schnittstellen erhalten eine Erklärung zu 2,4 und 5 GHz. Widersprüchliche Zuordnungen bleiben sichtbar.
+- Die Startseite zeigt den letzten Abgleich mit Richtung, Zeit, Ergebnis und Protokoll. Das Info-Symbol öffnet die Einrichtung mit Direktimport.
+- Die Blaupause unterstützt die HA-Geräteauswahl, alternative IPv4-Eingabe und ein eigenes Änderungslimit. Für neue Eingabefelder die Blaupause erneut importieren.
+- Neu sind IP-Freigabeliste für Boxen, erlaubte Abgleichrichtungen und Nur-Lese-Modus.
+- **Beim Update beachten** – Automatische Änderungen erfordern jetzt auch bei bestehenden Automationen die Freigabe „Automatische Änderungen erlauben“ in der App. Ohne Freigabe werden Schreibaufträge abgelehnt. Vorschauen bleiben möglich.
 
 ## Update auf 0.6.2
 

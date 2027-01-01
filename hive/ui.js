@@ -30,7 +30,7 @@ const protectedDevice=r=>/fritz!|(?:^|[- ])rpt[-_ ]?[0-9]+|repeater/i.test(r.nam
 const filters=['','on','off','diff','ip','mac']
 const labels=['Alle','Aktiv','Inaktiv','Namensabweichungen','IP-Konflikte','MAC-Konflikte']
 const managed=r=>boxes.some(b=>b.mac===r.mac.toUpperCase()||b.host===r.ip)
-const deleteButton=r=>managed(r)?'':btn('delete','Auf allen Boxen löschen',r.i,'danger')
+const deleteButton=r=>settings.read_only||managed(r)?'':btn('delete','Auf allen Boxen löschen',r.i,'danger')
 let acknowledge=false, closeTimer
 function resultIcon(ok){
     const path=ok?'M18 32l9 9 19-20':'M21 21l22 22M43 21L21 43'
@@ -122,7 +122,37 @@ async function run(fn) {
 }
 
 const macKey=value=>value.replace(/[-:. ]/g,'').toUpperCase()
+let settings={},runReport
+function syncCard(){
+    const d=runReport
+    const boxLabel=h=>boxes.find(b=>b.host===h)?.name||h||'—'
+    let out='<section class="card sync"><div class="bar"><h3>Home Assistant · Namensabgleich</h3><button class="info" data-act="sync-info" aria-label="Informationen zum Namensabgleich">i</button></div>'
+    const enabled=settings.allow_auto_apply&&!settings.read_only
+    out+='<div class="line">'+pill(enabled?'Automatisches Schreiben freigegeben':'Automatisches Schreiben gesperrt',enabled?'green':'neutral')+
+        (settings.allowed_boxes?pill('IP-Freigabeliste aktiv'):'')+(settings.allowed_directions||settings.fixed_source?pill('Richtung eingeschränkt'):'')+'</div>'
+    if(!d)return out+'<p>Noch kein Auftrag empfangen. Über das Info-Symbol die Blaupause importieren.</p></section>'
+    const done=d.changes.filter(x=>x.state==='Bestätigt').length
+    const status=d.error?(done?'Teilweise ausgeführt':'Fehler'):d.mode==='preview'?'Vorschau':'Erfolgreich'
+    out+='<h3 class="route">'+esc(boxLabel(d.source))+' → '+esc(boxLabel(d.target))+'</h3>'
+    out+='<small>Letzter Auftrag · '+esc(d.time?new Date(d.time).toLocaleString('de-DE'):'—')+'</small>'
+    out+='<div class="counts">'+[['Geprüft',d.checked??(d.error?'—':d.same+d.changes.length+d.skipped.length)],['Geplant',d.changes.length],['Geändert',done],['Übersprungen',d.skipped.length]].map(([k,v])=>'<div><b>'+esc(v)+'</b><small>'+k+'</small></div>').join('')+'</div>'
+    return out+'<div class="bar">'+pill(status,d.error?'amber':d.mode==='preview'?'neutral':'green')+btn('sync-log','Protokoll öffnen')+'</div></section>'
+}
+function syncInfo(){
+    const url='https://github.com/ohkaja/hive-network-manager/blob/main/blueprints/automation/hive/hive_namen.yaml'
+    modal('Automatischer Namensabgleich',
+        '<p>Der Zeitplan läuft nur, wenn du in Home Assistant eine Automation erstellst und aktivierst. Der Import allein startet keinen Abgleich. Der letzte Auftrag zeigt keinen aktuellen Aktivierungsstatus.</p>'+
+        '<ol><li>Beide Boxen mit „Auch für Automationen freigeben“ speichern oder unter App-Konfiguration → Zugänge hinterlegen.</li>'+
+        '<li>Blueprint importieren, Automation erstellen und Quell- und Zielbox auswählen. Fehlt die passende Geräte-MAC, stattdessen die IPv4-Adresse eintragen.</li>'+
+        '<li>Vorschau ausführen und Protokoll prüfen. Zum Schreiben „Automatische Änderungen erlauben“ in der App und „Namen auf der Zielbox ändern“ im Blueprint aktivieren.</li></ol>'+
+        '<div class="tile"><b>Zugriff einschränken</b><p>Home Assistant schützt die Oberfläche über Ingress. Die IP-Freigabeliste unter App-Konfiguration begrenzt die erreichbaren FRITZ!Boxen. Ohne Liste sind weitere private Box-Adressen mit passenden Anmeldedaten möglich. Auch erlaubte Richtungen und Nur-Lese-Modus lassen sich festlegen.</p></div>'+
+        '<div class="links"><a target="_blank" rel="noopener noreferrer" href="https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url='+encodeURIComponent(url)+'">Blueprint importieren</a>'+
+        '<a target="_blank" rel="noopener noreferrer" href="/config/automation/dashboard">Automatisierungen öffnen</a></div>')
+}
+
 function load(data) {
+    settings=data.settings||{}
+    runReport=data.sync
     maps=data.maps||{}
     folded.clear()
     if(!maps[view])view=''
@@ -187,11 +217,12 @@ function render() {
     const online = boxes.filter(b => !b.locked),
         dhcp = online.filter(b => b.dhcp === true)
     const top = ['Boxen verbinden und Rollen automatisch ermitteln.', 'Geräte nach Haupt-MAC vergleichen und Namen auf ausgewählte Boxen übertragen.', 'Gespeicherte Reservierungen aller verbundenen Boxen. Bearbeitung nur bei bestätigtem DHCP-Server.', 'Verbindungen laut FRITZ!Box. Gestrichelte Linien markieren unsichere LAN-Pfade.'][page]
-    let s = '<div class="bar"><h1>' + pages[page] + '</h1>' + (page === 0 && !demo ? btn('add', '＋ Box hinzufügen', '', 'primary') : page === 2 && dhcp.length ? btn('new', '＋ Reservierung', '', 'primary') : '') + '</div><p>' + top + '</p>'
+    let s = '<div class="bar"><h1>' + pages[page] + '</h1>' + (page === 0 && !demo ? btn('add', '＋ Box hinzufügen', '', 'primary') : page === 2 && dhcp.length && !settings.read_only ? btn('new', '＋ Reservierung', '', 'primary') : '') + '</div><p>' + top + '</p>'
     if (online.length !== boxes.length && page) s += '<div class="warn">Nicht alle Boxen sind verbunden. Ergebnisse unvollständig.</div>'
+    if(settings.read_only)s+='<div class="warn">Nur-Lese-Modus aktiv · Änderungen an FRITZ!Boxen sind gesperrt.</div>'
     if(page===3){showMap(s);return}
     if (page === 0) {
-        if(assistant)s+='<div class="card bar"><div><h3>Home Assistant · Namensabgleich</h3><small>Automationen verwenden App-Zugänge oder ausdrücklich freigegebene Anmeldungen.</small></div>'+btn('sync-log','Letzten Lauf anzeigen')+'</div>'
+        if(assistant)s+=syncCard()
         if (!boxes.length) s += '<div class="card"><h2>Erste Box einrichten</h2><p>Lokale IPv4-Adresse und FRITZ!Box-Benutzer eingeben. Für die Rollenerkennung den Zugriff für Anwendungen über TR-064 aktivieren.</p>Ohne gespeicherten Zugang nach jedem Neustart erneut anmelden.</div>'
         s += '<div class="grid">' + boxes.map((b, i) => '<div class="card"><div class="boxTitle"><h2>' + esc(b.name) + '</h2>' + badges(b) + '</div><p>' + esc(b.host) + ' · ' + esc(b.mac) + '</p>' + (b.locked ? esc(b.error || 'Bitte anmelden.') : esc(b.model) + ' ' + esc(b.firmware) + '<small class="connected">Verbunden</small>' + b.rows.length + ' Profile · ' + b.rows.filter(reserved).length + ' Reservierungen' + (b.dhcp && b.pool ? '<small>DHCP-Bereich · ' + esc(b.pool) + '</small>' : '') + '<small>DNS laut TR-064 · ' + esc(b.servers || 'unbekannt') + '</small>' + (b.mesh_source?'<small>Mesh-Erkennung · '+esc(b.mesh_source)+'</small>':'') + b.warnings.map(x => '<div class="warn">' + esc(x) + '</div>').join('')) + boxActions(b,i) + '</div>').join('') + '</div>'
     } else {
@@ -220,9 +251,9 @@ function list() {
         const label=on?'Aktiv':'Inaktiv'
         const status='<span class="dot" role="img" aria-label="'+label+'" title="'+label+'"></span>'
         const labelTrash=page===1?'Geräteprofil auf allen Boxen löschen':'Reservierung aufheben'
-        const remove=trash?'<button type="button" class="trash" data-act="'+(page===1?'delete':'release')+'" data-id="'+r.i+'" title="'+labelTrash+'" aria-label="'+labelTrash+'"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg></button>':''
+        const remove=trash&&!settings.read_only?'<button type="button" class="trash" data-act="'+(page===1?'delete':'release')+'" data-id="'+r.i+'" title="'+labelTrash+'" aria-label="'+labelTrash+'"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg></button>':''
         body.push('<tr tabindex="0" data-id="'+r.i+'" data-act="'+act+'" class="'+(on?'online':'offline')+'">'+
-            cells.map(v=>'<td>'+v+'</td>').join('')+'<td class="state">'+status+'</td>'+'<td class="bin">'+remove+'</td>'+'</tr>')
+            cells.map((v,j)=>'<td data-label="'+esc(head[j])+'">'+(j===0?'<strong class="mobileName">'+esc(name(r))+'</strong>':'')+v+'</td>').join('')+'<td class="state">'+status+'</td>'+'<td class="bin">'+remove+'</td>'+'</tr>')
     }
     if (page===1) {
         head=['IP / MAC',...boxes.map(b=>b.name),'Status','']
@@ -256,7 +287,9 @@ function list() {
 
 function findings(group){
     const hits=issues.filter(v=>group.includes(v[0]))
-    return hits.map(([x,title,tip,kind])=>'<div class="finding'+(kind==='alias'?' neutral':'')+'"><b>'+esc(title)+'</b><small>'+esc(boxes[x.b].name)+'</small>'+esc(tip)+'</div>').join('')
+    if (group.some(x=>/repeater|(?:^|-)rpt-?\d/i.test(name(x))) && !hits.some(v=>v[3]==='mesh'))
+        hits.push([group[0],'WLAN-Repeater','Je nach Verbindung können Boxen die MAC der 2,4- oder 5-GHz-Schnittstelle melden. Bei unklarer Zuordnung die Mesh-Details vergleichen.','mesh'])
+    return hits.map(([x,title,tip,kind])=>'<div class="finding'+(['alias','mesh'].includes(kind)?' neutral':'')+'"><b>'+esc(title)+'</b><small>'+esc(boxes[x.b].name)+'</small>'+esc(tip)+'</div>').join('')
 }
 function facts(pairs){
     return '<dl class="facts">'+pairs.map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(v||'—')+'</dd>').join('')+'</dl>'
@@ -334,10 +367,13 @@ async function preview(op, items, value = '') {
     })
 }
 async function action(a, i) {
+    if(settings.read_only && ['edit','reserve'].includes(a))a='detail'
     if(a==='ack'){acknowledge=false;dialog.close();return}
     if(a.startsWith('map-'))return mapAction(a,i)
+    if(a==='sync-info')return syncInfo()
     if(a==='sync-log'){
         const {report:d}=await api('sync_report')
+        runReport=d;render()
         if(!d)return modal('Namensabgleich','<p>Noch kein Auftrag empfangen.</p>')
         const applied=d.changes.filter(x=>x.state==='Bestätigt').length
         const title=d.mode==='preview'?'Vorschau':d.mode==='apply'?'Ausführung':'Auftrag'
@@ -479,7 +515,7 @@ async function action(a, i) {
             } else html+='<small>DNS-Prüfung nicht verfügbar</small>'
             html+='</article>'
         }
-        if(!group.some(protectedDevice))html+=btn('backedit',draft?'Zurück zur Bearbeitung':'Namen bearbeiten',r.i)
+        if(!settings.read_only&&!group.some(protectedDevice))html+=btn('backedit',draft?'Zurück zur Bearbeitung':'Namen bearbeiten',r.i)
         modal('Geräteprüfung',html+' '+deleteButton(r))
         const back=$('[data-act=backedit]')
         if(back)back.onclick=async e=>{

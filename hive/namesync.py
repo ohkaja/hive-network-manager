@@ -8,13 +8,27 @@ from datetime import datetime, timezone
 from router import Stop, check, normalize
 
 
+def endpoint(core, options, value):
+    if not value.startswith("mac/"):
+        return str(core.ip(value))
+    mac = value[4:].upper().replace("-", ":")
+    check(core.goodmac(mac), "Keine eindeutige Geräte-MAC. IPv4 im Blueprint verwenden.")
+    entries = {h: b["mac"].upper() for h, b in core.boxes.items()
+               if b.get("shared") and not b.get("paused")}
+    for b in options.get("accounts", []):
+        entries[b["host"]] = b["mac"].strip().upper()
+    hits = [h for h, m in entries.items() if m == mac]
+    check(len(hits) == 1, "HA-Gerät keiner eindeutigen freigegebenen Box zugeordnet. IPv4 verwenden.")
+    return str(core.ip(hits[0]))
+
+
 def run(core, options, command, report):
     check(
         isinstance(command, dict) and command.get("command") == "sync_names",
         "Unbekannter Befehl.",
     )
     check(
-        set(command) <= set("command source target mode manual_only exclude".split()),
+        set(command) <= set("command source target mode manual_only exclude max_changes".split()),
         "Unbekanntes Feld im Auftrag.",
     )
     src, dst = command.get("source"), command.get("target")
@@ -34,8 +48,18 @@ def run(core, options, command, report):
         isinstance(src, str) and isinstance(dst, str) and src != dst,
         "Zwei unterschiedliche IP-Adressen erforderlich.",
     )
-    src, dst = str(core.ip(src)), str(core.ip(dst))
+    report.update(mode=mode)
+    src, dst = (endpoint(core, options, v) for v in (src, dst))
+    check(src != dst, "Quelle und Ziel sind identisch.")
     report.update(source=src, target=dst, mode=mode, manual_only=manual)
+    check(all(core.allowed(h, options) for h in (src, dst)), "Box durch IP-Freigabeliste gesperrt.")
+    directions = (options.get("allowed_directions") or "").strip()
+    if directions:
+        pairs = [[s.strip() for s in pair.split(">")] for pair in directions.split(",")]
+        check([src, dst] in pairs, "Richtung nicht freigegeben.")
+    if mode == "apply":
+        check(not options.get("read_only"), "Nur-Lese-Modus aktiv.")
+        check(options.get("allow_auto_apply") is True, "Automatisches Schreiben in der App nicht freigegeben.")
     fixed = options.get("fixed_source")
     check(not fixed or fixed == src, "Andere Quellbox gesperrt. Feste Quelle in den App-Optionen prüfen.")
     accounts = {}
@@ -70,6 +94,11 @@ def run(core, options, command, report):
     )
     limit = options.get("max_changes", 10)
     check(type(limit) is int and 1 <= limit <= 100, "Änderungslimit ungültig.")
+    requested = command.get("max_changes", limit)
+    if type(requested) is float and requested.is_integer():
+        requested = int(requested)
+    check(type(requested) is int and 1 <= requested <= 100, "Blueprint-Limit ungültig.")
+    report["limit"] = limit = min(limit, requested)
     s, t = accounts[src], accounts[dst]
     changes = report["changes"]
     rejected = report["skipped"]
@@ -133,11 +162,13 @@ def run(core, options, command, report):
         core.connect(t, t.pop("password")) as tc,
     ):
         a, b = core.inventory(sc, s), core.inventory(tc, t)
+        report["checked"] = 0
         jobs = []
         for x in a:
             mac = x["mac"].upper()
             if mac in protected:
                 continue
+            report["checked"] += 1
             hits = [y for y in b if mac == y["mac"].upper()]
             if len(hits) != 1:
                 rejected.append(dict(mac=mac, reason="Kein eindeutiges Zielprofil."))

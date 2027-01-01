@@ -296,14 +296,31 @@ def mac_findings(items):
         device = r["friendly_name"] or r["name"] or r["UID"]
         return f'{b["name"]} / {device} ({r["ip"] or "ohne IP"}, {r["UID"]}, Haupt-MAC {fmt(primary) or "fehlt"})'
 
+    # Also match disjoint interface lists when a mesh node identifies both.
+    def interfaces(i, j):
+        b, x, m, a = profiles[i]
+        c, y, n, d = profiles[j]
+        return (b is not c and m and n and m != n and x["ip"] and x["ip"] == y["ip"]
+                and any(a | d <= node for node in mesh.get(m, ()))
+                and all(all(m in node and n in node for node in mesh[k]) for k in (m, n))
+                and all(sum(k in profiles[p][3] and profiles[p][0] is side for p in owners[k]) <= 1
+                        for k in (m, n) for side in (b, c)))
+
     for i, (box, row, primary, addresses) in enumerate(profiles):
+        if mesh.get(primary):
+            for j, (_, _, n, _) in enumerate(profiles):
+                if interfaces(i, j) and n not in box["mesh_peers"][row["UID"]]:
+                    box["mesh_peers"][row["UID"]].append(n)
         if not primary:
             note(i, "Haupt-MAC fehlt oder ist ungültig", "Keine eindeutige Zuordnung möglich.")
         peers = by_main.get(primary, [])
+        confirmed = primary and any(addresses <= node for node in mesh.get(primary, ()))
+        if confirmed and (len(addresses) > 1 or any(len(n) > 1 for n in mesh[primary])):
+            note(i, "Mesh-Schnittstellen", "Bei WLAN-Repeatern können die Boxen unterschiedliche MAC-Adressen für 2,4 und 5 GHz melden. Die Adressen gehören laut Mesh zum selben Gerät. Kein Handlungsbedarf für diese Schnittstellen.", "mesh")
         if len(peers) > 1:
             common = set.intersection(*(profiles[j][3] for j in peers))
             extra = addresses - common
-            if extra:
+            if extra and not confirmed:
                 note(i, "Abweichende MAC-Liste", "Nicht auf allen Boxen gemeldet: " +
                      ", ".join(map(fmt, sorted(extra))) + ". Schnittstellen vergleichen.")
         elif len(addresses) > 1 and not mesh.get(primary):
@@ -326,15 +343,7 @@ def mac_findings(items):
                 if box is not other_box:
                     if primary and primary == other_main:
                         continue
-                    # Only an explicit mesh node with both interfaces and the
-                    # same IP can explain differing primary MACs across boxes.
-                    if (row["ip"] and row["ip"] == other_row["ip"]
-                            and primary and other_main and any(
-                                addresses | other_addresses <= node for node in mesh.get(primary, ())
-                            ) and all(all(primary in n and other_main in n for n in mesh[m])
-                                      for m in (primary, other_main))):
-                        if other_main not in box["mesh_peers"][row["UID"]]:
-                            box["mesh_peers"][row["UID"]].append(other_main)
+                    if interfaces(i, j):
                         continue
                 collisions[j].append(addr)
         for j, shared in collisions.items():
