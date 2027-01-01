@@ -1,7 +1,7 @@
 blueprint:
   name: HIF!E Manager – FRITZ!Box-Namen abgleichen
   description: >-
-    HIF!E Manager ab 0.7.0. Beide Boxen für Automationen freigeben. Je Seite entweder
+    HIF!E Manager ab 0.7.3. Beide Boxen für Automationen freigeben. Je Seite entweder
     ein HA-Gerät mit passender Haupt-MAC wählen oder die IPv4-Adresse eintragen.
     Zunächst Vorschau ausführen und in der App prüfen. Automatisches Schreiben zusätzlich
     in der App erlauben. Die IP-Freigabeliste und Richtungsprüfung gelten auch hier.
@@ -85,6 +85,7 @@ actions:
       app: !input hive_app
       input:
         command: sync_names
+        automation: "{{ this.entity_id | default('') if this is defined else '' }}"
         source: >-
           {%- if src_device -%}
             {%- set macs = (device_attr(src_device, 'connections') or []) | selectattr('0', 'eq', 'mac') | map(attribute='1') | list -%}
