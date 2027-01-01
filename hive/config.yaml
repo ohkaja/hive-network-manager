@@ -1,6 +1,6 @@
 name: HIF!E Manager
 slug: hive_network
-version: "0.8.5"
+version: "0.9.0"
 description: FRITZ!Box-Geräte vergleichen, Namen synchronisieren und DHCP verwalten.
 arch: [amd64, aarch64]
 startup: application
@@ -12,12 +12,24 @@ panel_admin: true
 panel_title: "HIF!E"
 panel_icon: mdi:lan
 stdin: true
+map:
+  - type: share
+    read_only: false
 options:
+  backup_storage: private
+  backup_hours: 24
+  backup_keep: 10
+  backup_max_age: 24
   accounts: []
   max_changes: 10
   read_only: false
   allow_auto_apply: false
 schema:
+  backup_password: "password?"
+  backup_storage: "list(private|share)"
+  backup_hours: "int(1,8760)"
+  backup_keep: "int(1,100)"
+  backup_max_age: "int(1,8760)"
   allowed_boxes: "str?"
   allowed_directions: "str?"
   read_only: bool

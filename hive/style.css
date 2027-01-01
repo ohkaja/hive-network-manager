@@ -249,3 +249,14 @@ dialog:has(.check){width:min(720px,96vw)}
 .modalClose:hover,.modalClose:focus-visible{background:#e5f1fa;color:#125485}
 
 .deviceLabel .vpnProfile{flex:none;background:#d0f4f1;color:#075e61;border:1px solid #7acbc5;font-size:12px;font-weight:700;padding:2px 7px;line-height:16px}
+.pill.archive{display:inline-flex;vertical-align:middle;align-items:center;padding:5px 9px}
+.archive svg{width:17px;height:17px}
+.archive.enabled{background:#d6f5e3;color:#096043}
+.archive.idle{background:#ffefb5;color:#795000}
+.archive.failed{background:#ffe0e0;color:#a61723}
+.backupDot{display:inline-block;width:11px;height:11px;border-radius:50%;background:#edb519}
+.backupDot.valid{background:#169958}
+.archiveCard .line{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.archiveCard .boxTool{color:#ae2727}
+.finger,.archiveCard,.card small{overflow-wrap:anywhere}
+.boxMenu{width:min(230px,75vw)}

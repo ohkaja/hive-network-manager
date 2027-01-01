@@ -1,3 +1,11 @@
+## 0.9.0
+
+- Neuer Bereich „Sicherungen“ in Home Assistant mit manuellen und zeitgesteuerten FRITZ!Box-Konfigurationsexporten.
+- Kennwort, Speicherort, Intervall, Aufbewahrung und maximales Alter in der App-Konfiguration. Der optionale gemeinsame Speicher erfordert Schreibzugriff auf /share.
+- Automatik je Box über das Drei-Punkte-Menü oder nach dem Hinzufügen. Der erste Export erfordert einen Zertifikatsvergleich.
+- Die interaktive Vorschau prüft Alter und Dateiintegrität. Ohne aktuelle Sicherung ist eine ausdrückliche Bestätigung je Box erforderlich.
+- Beta mit lokalem TR-064-Testserver getestet. Keine automatische Wiederherstellung.
+
 ## 0.8.5
 
 - Neue Abgleichprotokolle zeigen für übersprungene Profile den Quellnamen, die IP, die MAC-Adresse und den Grund.

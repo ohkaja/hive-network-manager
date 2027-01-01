@@ -4,6 +4,7 @@ const pages = ['FRITZ!Box-Verwaltung', 'Netzwerkverwaltung']
 const icons = ['M3 13h18v7H3z M6 16h1m3 0h1m6-3V8m-4-2q4-4 8 0m-6 3q2-2 4 0', 'M9 3h6v5H9z M3 16h6v5H3z M15 16h6v5h-6z M12 8v4H6v4m6-4h6v4']
 pages.push('Netzwerkübersicht')
 icons.push('M9 2h6v5H9z M12 7v4H4v5m8-5h8v5m-8-5v5M1 16h6v5H1z M9 16h6v5H9z M17 16h6v5h-6z')
+icons.push('M4 3h13l4 4v14H3V3h1M7 3v6h10V3M7 21v-8h10v8M14 5v2')
 let assistant=false,maps={},view='',zoom=90,folded=new Set(),mapFilter='all',expanded=false
 const icon = i => '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="' + icons[i] + '"/></svg>'
 const btn = (a, t, i = '', cl = '') => '<button type="button" class="' + cl + '" data-act="' + a + '" data-id="' + i + '">' + esc(t) + '</button>'
@@ -50,10 +51,10 @@ function outcome(ok,title,lines=[]){
     if(ok)closeTimer=setTimeout(()=>dialog.close(),1900)
     else $('#form [data-act=ack]').focus()
 }
-const phases={startup:'Übersicht wird geladen …',apply:'Änderungen werden übernommen …',preview:'Änderungen werden geprüft …',add:'Box wird verbunden …',status:'Boxen und Geräte werden geladen …',detail:'Gerätedaten werden geprüft …',dns:'DNS wird geprüft …',lock:'Box wird gesperrt …',remove:'Box wird entfernt …'}
+const phases={backup_now:'Sicherung wird erstellt …',backup_toggle:'Sicherung wird eingerichtet …',backup_probe:'Zertifikat wird abgerufen …',startup:'Übersicht wird geladen …',apply:'Änderungen werden übernommen …',preview:'Änderungen werden geprüft …',add:'Box wird verbunden …',status:'Boxen und Geräte werden geladen …',detail:'Gerätedaten werden geprüft …',dns:'DNS wird geprüft …',lock:'Box wird gesperrt …',remove:'Box wird entfernt …'}
 
 async function api(action, data = {}) {
-    if(['status','apply','lock','add','remove','forget'].includes(action)){revision++;pendingLive=null}
+    if(action.startsWith('backup_')||['status','apply','lock','add','remove','forget'].includes(action)){revision++;pendingLive=null}
     $('#phase').textContent=phases[action]||'Daten werden geladen …'
     if(!overlay.open)overlay.showModal()
     if(action==='add'){
@@ -230,6 +231,7 @@ function syncInfo(){
 }
 
 function load(data) {
+    backupConfig=data.backup_config||{}
     settings=data.settings||{}
     runReport=data.sync
     maps=data.maps||{}
@@ -298,15 +300,105 @@ function tool(a,label,i){
     return '<button type="button" class="boxTool" data-act="'+a+'" data-id="'+i+'" aria-label="'+label+'" title="'+label+'"'+
         (a==='more'?' aria-expanded="false" aria-controls="more'+i+'"':'')+'><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(a==='more'?3.5:1.8)+'" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+strokes[a]+'"/></svg></button>'
 }
+let backupConfig={}, downloads=[], retryPreview=null
+const when=t=>new Date(t*1000).toLocaleString('de-DE')
+const ref=b=>({host:b.host,mac:b.mac})
+function backupBadge(b){
+    const x=b.backup
+    if(!x)return ''
+    const paused=x.auto&&(b.locked||!backupConfig.ready)
+    const label=x.error?'Sicherung fehlgeschlagen':paused?'Sicherung pausiert':x.auto?'Automatische Sicherung aktiv':'Automatische Sicherung aus'
+    return '<span class="pill archive '+(x.error?'failed':x.auto&&!paused?'enabled':'idle')+'" title="'+label+'" role="img" aria-label="'+label+'">'+icon(3)+'</span>'
+}
+function backupOptions(){
+    const c=backupConfig
+    return '<article class="card"><h2>Home-Assistant-App-Konfiguration</h2>'+facts([
+        ['Speicherort',c.path],['Intervall',c.interval+' Stunden'],['Je Box',c.keep+' Dateien'],
+        ['Maximales Alter',c.age+' Stunden'],['Kennwort',c.ready?'Eingerichtet':'Fehlt oder zu kurz']])+
+        '<small>Änderungen unter Einstellungen → Apps → HIF!E Manager → Konfiguration. App danach neu starten.</small></article>'
+}
+function backupView(){
+    downloads=[]
+    return '<div class="bar"><h1>Sicherungen</h1>'+btn('backup_all','Alle sichern','','primary')+'</div>'+
+        '<p>Für die erste Sicherung jeder Box das Zertifikat einzeln bestätigen. Beim Überschreiten des Limits entfällt jeweils die älteste Datei.</p>'+
+        '<div class="grid routers">'+boxes.map((b,i)=>{
+            const x=b.backup||{}
+            return '<article class="card archiveCard"><h2>'+esc(b.name)+' '+backupBadge(b)+'</h2><small>'+esc(b.host)+' · Automatik '+(x.auto?(b.locked||!backupConfig.ready?'pausiert':'aktiv'):'aus')+'</small>'+
+                (x.error?'<div class="warn">'+esc(x.error)+'</div>':'')+
+                '<div class="line">'+btn('backup_now','Jetzt sichern',i,'primary')+btn('backup_toggle',x.auto?'Sicherung deaktivieren':'Sicherung aktivieren',i)+'</div>'+
+                (x.pinned?btn('backup_cert','Zertifikat prüfen',i):'')+
+                ((x.files||[]).map(e=>{
+                    const n=downloads.push({b,e})-1
+                    return '<div class="tile"><b>'+when(e.time)+'</b><small>'+Math.ceil(e.size/1024)+' KiB · FRITZ!OS '+esc(e.firmware||'unbekannt')+'</small><div class="line">'+btn('backup_download','Download',n)+tool('remove','Sicherung löschen',n).replace('data-act="remove"','data-act="backup_delete"')+'</div></div>'
+                }).join('')||'<p>Noch keine Sicherung an diesem Speicherort.</p>')+'</article>'
+        }).join('')+'</div>'+backupOptions()
+}
+async function refreshBackups(){
+    const d=await api('backup_list')
+    backupConfig=d.config
+    for(const b of boxes)b.backup=d.items[b.host]
+    render()
+}
+async function startBackup(b,toggle=false,renew=false,after=null){
+    if(!backupConfig.ready)throw Error('Sicherungskennwort in den HA-App-Optionen setzen (mindestens 12 Zeichen).')
+    if(toggle&&!b.remembered)throw Error('Bitte über den Stift den Box-Zugang speichern, dann die Sicherung aktivieren.')
+    async function perform(pin){
+        try{
+            b.backup=await api(toggle?'backup_toggle':'backup_now',{...ref(b),enabled:true,pin})
+        }catch(e){await refreshBackups();throw e}
+        render()
+        if(after)return after()
+        outcome(true,toggle?'Sicherung erstellt und Automatik aktiviert.':'Sicherung erstellt.',[b.name])
+    }
+    if(!b.backup?.pinned||renew){
+        const {pin}=await api('backup_probe',ref(b))
+        modal('TR-064-Zertifikat prüfen','<b>'+esc(b.name)+' · '+esc(b.host)+':49443</b><p>SHA-256-Fingerabdruck mit dem Zertifikat der Box über einen vertrauenswürdigen Zugang vergleichen.</p><code class="finger">'+esc(pin.match(/../g).join(':'))+'</code><label><input type="checkbox" required> Fingerabdruck geprüft. Für künftige Sicherungen speichern.</label>',toggle?'Sichern und aktivieren':'Jetzt sichern',()=>perform(pin))
+    }else await perform()
+}
+async function backupAction(a,i){
+    if(a==='backup_all'){
+        const results=[]
+        let ok=!!boxes.length
+        for(const b of boxes){
+            try{
+                if(!b.backup?.pinned)throw Error('Zuerst einzeln sichern und Zertifikat prüfen.')
+                await api('backup_now',ref(b))
+                results.push(b.name+' · gesichert')
+            }catch(e){ok=false;results.push(b.name+' · '+e.message)}
+        }
+        await refreshBackups()
+        return outcome(ok,ok?'Alle Boxen gesichert.':'Nicht alle Boxen gesichert.',results)
+    }
+    if(a==='backup_delete'||a==='backup_download'){
+        const {b,e}=downloads[i],arg={...ref(b),file:e.token}
+        if(a==='backup_delete')return modal('Sicherung löschen?',esc(e.file),'Löschen',async()=>{
+            b.backup=await api(a,arg);render();outcome(true,'Sicherung gelöscht.')
+        },true)
+        const res=await fetch('./api',{method:'POST',headers:{'Content-Type':'application/json','X-Hive':'1'},body:JSON.stringify({action:a,...arg})})
+        if(!res.ok||!res.headers.get('content-type')?.includes('octet-stream'))throw Error('Download fehlgeschlagen. Datei prüfen.')
+        const el=document.createElement('a')
+        el.download=e.file;el.href=URL.createObjectURL(await res.blob());el.click()
+        setTimeout(()=>URL.revokeObjectURL(el.href),30000)
+        return
+    }
+    const b=boxes[i]
+    if(a==='backup_preview')return startBackup(b,false,false,retryPreview)
+    if(a==='backup_toggle'&&b.backup?.auto){
+        b.backup=await api(a,{...ref(b),enabled:false});render()
+        return outcome(true,'Automatische Sicherung deaktiviert.')
+    }
+    return startBackup(b,a==='backup_toggle',a==='backup_cert')
+}
+
 function boxCard(b,i){
     const online=!b.locked&&!b.error, status=online?'Online':'Offline oder gesperrt'
-    const extra=(b.locked?'':btn('lock','Sperren',i))+(b.remembered?btn('forget','Zugang löschen',i,'danger'):'')
+    const extra=(assistant?btn('backup_toggle',b.backup?.auto?'Sicherung deaktivieren':'Sicherung aktivieren',i)+btn('backup_now','Jetzt sichern',i)+btn('page','Sicherungen anzeigen',3):'')+(b.locked?'':btn('lock','Sperren',i))+(b.remembered?btn('forget','Zugang löschen',i,'danger'):'')
     const actions=demo?'':'<div class="boxTools">'+tool('login',b.locked?'Anmelden':'Zugang ändern',i)+tool('remove','Box entfernen',i)+
         (extra?tool('more','Weitere Aktionen',i)+'<div class="boxMenu" id="more'+i+'" hidden>'+extra+'</div>':'')+'</div>'
     const info=online?facts([['Geräteprofile',String(b.rows.length)],['Reservierungen',String(b.rows.filter(reserved).length)],
         ...(b.dhcp&&b.pool?[['DHCP-Bereich',b.pool]]:[]),['DNS laut TR-064',b.servers||'Unbekannt'],['Mesh-Erkennung',b.mesh_source]]):''
     return '<article class="card routerCard"><div class="routerTop"><span class="dot '+(online?'up':'down')+'" role="img" aria-label="'+status+'" title="'+status+'"></span>'+
-        '<h2>'+esc(b.name||b.host)+'</h2>'+actions+'</div><div class="boxTitle">'+badges(b)+'</div>'+
+        '<h2>'+esc(b.name||b.host)+'</h2>'+actions+'</div><div class="boxTitle">'+badges(b)+backupBadge(b)+'</div>'+
         '<div class="routerMeta"><span>'+esc(b.host)+'</span> · <span>'+esc(b.mac)+'</span> <span>'+esc([b.model,b.firmware].filter(Boolean).join(' '))+'</span></div>'+
         '<details class="boxDetails"><summary>Details</summary>'+info+
         (demo?'':'<small>'+(b.remembered?'Zugang gespeichert'+(b.paused?' · pausiert':b.shared?' · auch für Automationen':''):'Zugang nicht gespeichert')+'</small>')+
@@ -323,7 +415,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenus(true)})
 document.addEventListener('focusin',e=>{if(!e.target.closest('.boxTools'))closeMenus()})
 
 function render() {
-    $('nav').innerHTML = pages.map((t, i) => '<button data-act="page" data-id="' + i + '" class="' + (page === i ? 'on' : '') + '">' + icon(i) + t + '</button>').join('')
+    $('nav').innerHTML = (assistant?[...pages,'Sicherungen']:pages).map((t, i) => '<button data-act="page" data-id="' + i + '" class="' + (page === i ? 'on' : '') + '">' + icon(i) + t + '</button>').join('')
+    if(page===3){$('#content').innerHTML=backupView();return}
     const online = boxes.filter(b => !b.locked),
         dhcp = online.filter(b => b.dhcp === true)
     const top = ['Boxen verbinden und Rollen automatisch ermitteln.', 'Gerätenamen vergleichen und DHCP-Reservierungen verwalten.', 'Verbindungen laut FRITZ!Box. Gestrichelte Linien markieren unsichere LAN-Pfade.'][page]
@@ -423,6 +516,11 @@ async function reload(action = 'status', arg = {}) {
     load(data)
     const errors=boxes.filter(b=>b.error).map(b=>b.host+' · '+b.error)
     if(errors.length)return outcome(false,'Mindestens eine Box konnte nicht geladen werden.',errors)
+    if(assistant&&action==='add'&&arg.isNew){
+        const b=boxes.find(x=>x.host===arg.host)
+        const hint=!backupConfig.ready?'Zuerst ein Sicherungskennwort in der HA-App-Konfiguration setzen.':!b.remembered?'Zuerst den Box-Zugang speichern.':''
+        return modal('Automatische Sicherung aktivieren?', '<p>'+esc(b.name)+' wurde verbunden.</p><p>'+esc(hint||'Jetzt eine erste Sicherung erstellen und danach alle '+backupConfig.interval+' Stunden automatisch sichern?')+'</p>',hint?null:'Aktivieren',()=>startBackup(b,true))
+    }
     if(action!=='status')outcome(true,({add:'Box verbunden',lock:'Box gesperrt',forget:'Gespeicherter Zugang gelöscht',remove:'Box entfernt'})[action])
 }
 async function preview(op, items, value = '') {
@@ -456,11 +554,20 @@ async function preview(op, items, value = '') {
         for(const p of res.preview)if(p.repeater)text+='<div class="warn">'+esc(p.box)+' · Repeater kann die Mesh-Kopplung verlieren. MAC-Liste '+esc(p.before.maclist||p.before.mac)+'</div>'
     }
     if(res.preview.some(p=>p.repeater && live(p.before)))text+='<label><input type="checkbox" name="mesh_confirm" required> Aktiven Repeater entfernen. Mesh-Kopplung und Verbindungen können ausfallen.</label>'
-    text+=confirmBackup()?'<label><input type="checkbox" required> Ziel und Sicherung geprüft'+(op==='reserve'?', IP-Verfügbarkeit bestätigt':'')+'</label>':'<div class="warn">Sicherungsabfrage deaktiviert. Eine aktuelle Sicherung wird vorausgesetzt.</div>'
+    if(assistant){
+        retryPreview=()=>preview(op,items,value)
+        for(const [h,t] of Object.entries(res.backups)){
+            const i=boxes.findIndex(b=>b.host===h)
+            text+='<div class="tile"><b>'+esc(boxes[i].name)+'</b><p><span class="backupDot '+(t?'valid':'')+'"></span> '+
+                (t?'Aktuelle Sicherung vom '+when(t)+' vorhanden.':'Keine aktuelle Sicherung vorhanden. Einstellungen können verloren gehen.')+'</p>'+
+                (t?'':btn('backup_preview','Jetzt sichern',i)+'<label><input type="checkbox" name="waived" value="'+esc(h)+'" required> Ohne aktuelle Sicherung fortfahren.</label>')+'</div>'
+        }
+        if(op==='reserve')text+='<label><input type="checkbox" required> IP-Verfügbarkeit bestätigt</label>'
+    }else text+=confirmBackup()?'<label><input type="checkbox" required> Ziel und Sicherung geprüft'+(op==='reserve'?', IP-Verfügbarkeit bestätigt':'')+'</label>':'<div class="warn">Sicherungsabfrage deaktiviert. Eine aktuelle Sicherung wird vorausgesetzt.</div>'
     modal('Änderung bestätigen', text, demo ? 'Simulieren' : op==='delete'?'Löschen':'Jetzt ausführen', async f => {
         let data
         try{
-            data=await api('apply',{token:res.token,mesh_confirm:f.has('mesh_confirm')})
+            data=await api('apply',{token:res.token,waived:f.getAll('waived'),mesh_confirm:f.has('mesh_confirm')})
         } catch(e) {
             outcome(false,'Ausführung nicht bestätigt.',[e.message,'Vor einem weiteren Versuch den Zustand aktualisieren.'])
             return
@@ -516,7 +623,9 @@ async function action(a, i) {
         void refreshReport()
         return
     }
+    if(a.startsWith('backup_'))return backupAction(a,i)
     if(a==='settings'){
+        if(assistant)return modal('Einstellungen',backupOptions())
         modal('Einstellungen','<label><input type="checkbox" name="confirm" '+(confirmBackup()?'checked':'')+'> Ziel und Sicherung vor jeder Änderung bestätigen</label><div class="warn">Bei deaktivierter Abfrage wird eine vorhandene Sicherung vorausgesetzt. Vorschau und technische Prüfungen bleiben aktiv.</div><small>Gilt für alle Boxen in diesem Browser.</small>','Speichern',f=>{
             localStorage.setItem(pref,f.has('confirm')?'on':'off')
             outcome(true,confirmBackup()?'Sicherungsabfrage aktiviert.':'Sicherungsabfrage deaktiviert. Eine aktuelle Sicherung wird vorausgesetzt.')
@@ -534,7 +643,7 @@ async function action(a, i) {
     if (a === 'page') {
         expanded=false;page = i;
         term = filter = '';
-        render();
+        if(page===3)await refreshBackups();else render();
         $('nav .on').scrollIntoView({
             block: 'nearest',
             inline: 'nearest'
@@ -550,7 +659,7 @@ async function action(a, i) {
             '<small>Verschlüsselt mit lokalem Schlüssel. Wer auf die App-Daten samt Schlüssel oder ein vollständiges Backup zugreift, kann das Kennwort lesen. Sperren pausiert die Anmeldung.</small>'+
             (assistant?'<label><input type="checkbox" name="shared" '+(existing?.shared?'checked':'')+'> Auch für Automationen freigeben</label>':'')
         modal('FRITZ!Box verbinden', (existing ? '<p>' + esc(b.host) + '</p>' : field('Lokale IPv4-Adresse', 'host')) + field('FRITZ!Box-Benutzer', 'user', existing?.user) + field('Kennwort', 'password', '', 'password') + options + '<small>Nur im vertrauenswürdigen LAN verwenden. Die Box-Verbindung nutzt HTTP. Alle Nutzer dieser App teilen freigeschaltete Boxen bis zum Sperren oder Neustart.</small>', 'Verbindung prüfen', f => reload('add', {
-            host: existing?.host || f.get('host').trim(),
+            host: existing?.host || f.get('host').trim(), isNew:!existing,
             user: f.get('user'),
             password: f.get('password'), remember:f.has('remember'),shared:f.has('shared')
         }));

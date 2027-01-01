@@ -1,4 +1,5 @@
 import contextlib
+import backups
 from topology import views, repeater_identity
 import ipaddress
 import json
@@ -220,6 +221,13 @@ def status(focus=None, report=lambda i: None, loaded=None):
     result = dict(boxes=items, demo=demo, maps=views(items), assistant=ha,
                   settings=settings, sync=last_sync(),
                   captured=int(time.time() * 1000))
+    if ha:
+        store = archive()
+        result["backup_config"] = store.config()
+        for item in items:
+            if item.get("firmware"):
+                boxes[item["host"]]["backup_version"] = item["firmware"]
+            item["backup"] = backup_info(store, item)
     snapshot = (time.monotonic(), result)
     return result
 
@@ -583,6 +591,106 @@ def change(req, expect=None):
     return dict(ok=completed == len(jobs), completed=completed, total=len(jobs), messages=messages)
 
 
+def archive():
+    return backups.Store(folder, json.loads((folder / "options.json").read_bytes()))
+
+
+def backup_info(store, b):
+    return dict(auto=bool(b.get("backup_auto")), error=b.get("backup_error"),
+                pinned=bool(b.get("backup_pin")), current=store.current(b),
+                files=store.entries(b))
+
+
+def make_backup(store, b):
+    global snapshot
+    h = b["host"]
+    check(h in keys and allowed(h, policy()), "Box gesperrt oder nicht freigegeben.")
+    check(store.config()["ready"], "Sicherungskennwort in den App-Optionen setzen (mindestens 12 Zeichen).")
+    check(b.get("backup_pin"), "Zertifikat zuerst bestätigen.")
+    snapshot = None
+    b["backup_attempt"] = int(time.time())
+    try:
+        with connect(b, keys[h]) as c:
+            inventory(c, b)
+        data = backups.export(b, keys[h], store.password)
+        match = re.search(rb"(?m)^FirmwareVersion=([0-9.A-Za-z_-]+)", data[:4096])
+        firmware = match[1].decode() if match else b.get("backup_version", "")
+        store.save(b, data, firmware)
+        b.pop("backup_error", None)
+    except Exception as exc:
+        b["backup_error"] = str(exc) if isinstance(exc, Stop) else (
+            "Speicherzugriff fehlgeschlagen." if isinstance(exc, OSError) and not isinstance(exc, TimeoutError)
+            else "Export fehlgeschlagen. TR-064, HTTPS, Benutzerrechte und zusätzliche Bestätigung prüfen.")
+        raise Stop(b["backup_error"]) from None
+    finally:
+        save()
+
+
+def schedule():
+    while True:
+        for host in list(boxes.copy()):
+            with lock:
+                try:
+                    b = boxes.get(host)
+                    if not b or not b.get("backup_auto") or host not in keys:
+                        continue
+                    store = archive()
+                    if not allowed(host, policy()) or not store.config()["ready"]:
+                        continue
+                    files = store.entries(b)
+                    now = time.time()
+                    if files and now - files[0]["time"] < store.interval * 3600:
+                        continue
+                    if now - b.get("backup_attempt", 0) >= 3600:
+                        make_backup(store, b)
+                except Exception:
+                    print("Automatische Sicherung fehlgeschlagen. Sicherungsstatus prüfen.", flush=True)
+        time.sleep(60)
+
+
+def backup_action(q):
+    global snapshot
+    check(ha, "Sicherungen benötigen die Home-Assistant-App.")
+    store = archive()
+    action = q["action"]
+    if action == "backup_list":
+        return dict(config=store.config(), items={h: backup_info(store, b) for h, b in boxes.items()})
+    h = str(ip(q["host"]))
+    b = boxes[h]
+    check(b["mac"] == q.get("mac"), "Box geändert. Ansicht aktualisieren.")
+    snapshot = None
+    if action == "backup_delete":
+        store.delete(b, q["file"])
+    elif action == "backup_download":
+        from fastapi.responses import Response
+        e = store.find(b, q["file"])
+        return Response(store.read(b, e), media_type="application/octet-stream",
+                        headers={"Content-Disposition": 'attachment; filename="' + e["file"] + '"'})
+    elif action == "backup_toggle" and q.get("enabled") is False:
+        b["backup_auto"] = False
+        b.pop("backup_error", None)
+        save()
+    else:
+        check(h in keys and allowed(h, policy()), "Box gesperrt oder nicht freigegeben.")
+        check(store.config()["ready"], "Sicherungskennwort in der App-Konfiguration setzen (mindestens 12 Zeichen).")
+        if action == "backup_probe":
+            try:
+                return dict(pin=backups.certificate(h))
+            except OSError:
+                raise Stop("TR-064 über HTTPS auf Port 49443 nicht erreichbar.") from None
+        check(action in ("backup_toggle", "backup_now"), "Unbekannte Aktion.")
+        if q.get("pin"):
+            check(q["pin"] == backups.certificate(h), "Zertifikat hat sich geändert.")
+            b["backup_pin"] = q["pin"]
+        if action == "backup_toggle":
+            check(q.get("enabled") is True and h in stored, "Bitte zuerst den Box-Zugang speichern.")
+        make_backup(store, b)
+        if action == "backup_toggle":
+            b["backup_auto"] = True
+            save()
+    return backup_info(store, b)
+
+
 def dispatch(q, report=lambda i: None):
     now = time.monotonic()
     for k in list(plans):
@@ -590,6 +698,8 @@ def dispatch(q, report=lambda i: None):
             del plans[k]
     global snapshot
     action = q["action"]
+    if action.startswith("backup_"):
+        return backup_action(q)
     if action == "startup":
         if snapshot and now - snapshot[0] < 300:
             return dict(snapshot[1], cached=True, refresh=now - snapshot[0] >= 30)
@@ -604,12 +714,18 @@ def dispatch(q, report=lambda i: None):
         preview = change(q)
         token = secrets.token_urlsafe(24)
         plans[token] = (now + 90, q, preview)
-        return dict(token=token, preview=preview)
+        times = {p["box"]: archive().current(boxes[p["box"]]) for p in preview} if ha else {}
+        return dict(token=token, preview=preview, backups=times)
     if action == "apply":
         item = plans.pop(q["token"], None)
         check(item, "Vorschau abgelaufen. Erneut prüfen.")
         if any(p["repeater"] and p["before"]["active"] == "1" for p in item[2]):
             check(q.get("mesh_confirm") is True, "Aktive Mesh-Verbindung nicht bestätigt.")
+        if ha:
+            store = archive()
+            for p in item[2]:
+                check(store.current(boxes[p["box"]]) or (isinstance(q.get("waived"), list) and p["box"] in q["waived"]),
+                      "Keine aktuelle Sicherung für " + p["box"] + ". Vorschau erneuern.")
         return change(item[1], item[2])
     h = str(ip(q["host"]))
     if action not in ("remove", "lock", "forget"):
@@ -657,6 +773,7 @@ def dispatch(q, report=lambda i: None):
             stored[h] = seal(b, q["password"])
         else:
             stored.pop(h, None)
+            b["backup_auto"] = False
         boxes[h] = b
         keys[h] = q["password"]
         save()
@@ -667,6 +784,7 @@ def dispatch(q, report=lambda i: None):
         if action != "lock":
             stored.pop(h, None)
             boxes[h]["shared"] = False
+            boxes[h]["backup_auto"] = False
         if action == "remove":
             boxes.pop(h, None)
         save()
@@ -715,6 +833,7 @@ if __name__ == "__main__":
 
     if ha:
         import namesync, sys
+        threading.Thread(target=schedule, daemon=True).start()
 
         threading.Thread(
             target=namesync.listen, args=(sys.modules[__name__],), daemon=True

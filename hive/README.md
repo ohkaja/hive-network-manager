@@ -1,6 +1,8 @@
-# HIF!E Manager 0.8.5 · Beta
+# HIF!E Manager 0.9.0 · Beta
 
 Lokale Weboberfläche für eine oder mehrere FRITZ!Boxen im gleichen Heimnetz. Die App startet ohne vorkonfigurierte Zugangsdaten. Der automatische Namensabgleich erfordert eine separat eingerichtete HA-Automation.
+
+Für FRITZ!Box-Sicherungen unter Home Assistant siehe [Einrichtung und Aufbewahrung](DOCS.md).
 
 ## Windows
 
@@ -62,7 +64,7 @@ Vor dem Update die App beenden. Unter Windows die neuen Dateien in den vorhanden
 - Ein Ladefenster zeigt den aktuellen Arbeitsschritt. Bis zu vier Boxen laden parallel.
 - Die Mesh-Erkennung prüft Haupt-MAC, Aliasse und Schnittstellen. Die Verwaltungs-IP dient der Gegenprüfung. Wenn eine andere verbundene Box den Teilnehmer erkennt, kann sie die fehlende Rolle liefern. Die Quelle steht auf der Boxkarte. Widersprüche lassen die Rolle offen. Die DHCP-Freigabe bleibt von der Mesh-Rolle unabhängig.
 - Die Filter Alle, Aktiv, Inaktiv, Namensabweichungen, IP-Konflikte, MAC-Konflikte und DHCP-Reservierungen lassen sich mit der Box-Auswahl und der Suche kombinieren.
-- Das Zahnrad schaltet die Sicherungsabfrage für diesen Browser und diese Webadresse um. Nach dem Abschalten erscheint in jeder Vorschau ein Warnhinweis. Die letzte Schaltfläche zum Ausführen und die technischen Prüfungen bleiben erhalten.
+- Im lokalen Windows-Betrieb schaltet das Zahnrad die Sicherungsabfrage für diesen Browser und diese Webadresse um. Nach dem Abschalten erscheint in jeder Vorschau ein Warnhinweis. Die letzte Schaltfläche zum Ausführen und die technischen Prüfungen bleiben erhalten.
 - Im Reiter DHCP die Reservierung auf der angezeigten Box aufheben. Das Geräteprofil bleibt erhalten.
 
 

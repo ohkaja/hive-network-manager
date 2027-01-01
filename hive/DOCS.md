@@ -2,6 +2,22 @@
 
 Die Seitenleiste öffnet die Verwaltung über Ingress. Für die interaktive Verwaltung die Boxen in HIF!E Manager hinzufügen. Optional „Zugang speichern“ aktivieren. Beim nächsten Start meldet sich die App bei der ersten Abfrage wieder an. „Sperren“ pausiert die automatische Anmeldung. „Zugang löschen“ entfernt sie. Schlüssel und verschlüsselte Zugangsdaten liegen zusammen unter /data. Vollständige Backups vertraulich behandeln.
 
+## FRITZ!Box-Sicherungen in Home Assistant
+
+1. Unter **Einstellungen → Apps → HIF!E Manager → Konfiguration** ein separates Sicherungskennwort mit mindestens 12 Zeichen setzen. Optionale Felder bei Bedarf einblenden. Kennwort außerhalb von Home Assistant aufbewahren. Alte Dateien benötigen weiterhin das damalige Kennwort.
+2. Speicherort, Intervall, Anzahl und maximales Alter einstellen, speichern und die App neu starten. Die App zeigt diese Werte nur an. Standard sind privater Speicher, 24 Stunden Intervall, zehn Dateien pro Box und 24 Stunden maximales Alter.
+3. An der Box den Zugriff für Anwendungen über TR-064 erlauben. Einen Benutzer mit Konfigurationsrechten verwenden. Für die Automatik den Box-Zugang in HIF!E speichern. Die gesonderten Zugänge des Namensabgleichs werden dafür nicht verwendet.
+4. Über **… → Sicherung aktivieren** den SHA-256-Fingerabdruck des TR-064-Zertifikats prüfen. Dazu im vertrauenswürdigen Heimnetz beim Aufruf von `https://BOX-IP:49443/tr64desc.xml` das Zertifikat im Browser ansehen und vergleichen. Bei Abweichungen abbrechen. Die erste erfolgreiche Sicherung aktiviert den Zeitplan. Bei einem Zertifikatswechsel unter **Sicherungen → Zertifikat prüfen** erneut vergleichen.
+5. Unter **Sicherungen** die Datei herunterladen und unabhängig aufbewahren. Die Wiederherstellung erfolgt in FRITZ!OS über **System → Sicherung**. Ein Konfigurationsexport enthält kein vollständiges Abbild von NAS-Inhalten oder separaten Telefoniedaten.
+
+**Speicher und Aufbewahrung.** `private` verwendet `/data/backups`, `share` verwendet `/share/HIFE/Backups`. Für die zweite Option erhält die App mit diesem Update Schreibzugriff auf den HA-Freigabeordner, auch wenn der private Speicher ausgewählt ist. Den Zugriff auf Freigaben und App-Backups beschränken. Beim Wechsel bleiben Dateien am bisherigen Ort, zum Anzeigen wieder zurückwechseln. Die Aufbewahrung gilt je Box und Speicherort auch für manuelle Exporte. Vor Entfernen einer Box benötigte Dateien herunterladen.
+
+**Automatik.** Grün bedeutet aktiv, Gelb deaktiviert oder pausiert, Rot Fehler. Gesperrte Boxen werden übersprungen. Der interne Zeitplan läuft nur bei gestarteter App. Eine manuelle Sicherung verschiebt den nächsten Lauf. Nach einem Fehler erfolgt frühestens nach einer Stunde ein neuer Versuch. „Alle sichern“ berücksichtigt auch Boxen ohne Automatik, sofern das Zertifikat bereits bestätigt wurde.
+
+**Vor einer Änderung.** Die interaktive Vorschau prüft pro Box Dateialter und SHA-256-Prüfsumme. Gelb bedeutet, dass keine aktuelle geprüfte Datei vorliegt. Jetzt sichern oder das Risiko je Box ausdrücklich bestätigen. Dies gilt für die HA-Oberfläche. Bestehende Namensautomationen laufen unabhängig davon. Die Dateiprüfung ersetzt keinen Wiederherstellungstest.
+
+Der Export nutzt `DeviceConfig:1` mit `X_AVM-DE_GetConfigFile` über HTTPS und Digest-Anmeldung. Die allgemeine Geräteabfrage verwendet weiterhin HTTP. Falls die Box den Export ablehnt, Rechte und zusätzliche Bestätigung prüfen. Sicherheitsfunktionen der Box aktiviert lassen. Die Funktion ist mit einem lokalen HTTPS-Testserver getestet. Die Kompatibilität mit der eigenen FRITZ!OS-Version vor dem produktiven Einsatz prüfen.
+
 ## Profile und DHCP
 
 Die Boxübersicht zeigt rechts die Aktionen. Der Stift öffnet den Zugang, der Papierkorb entfernt eine Box nach Bestätigung aus der App. Das Drei-Punkte-Menü enthält verfügbare Aktionen zum Sperren und Löschen des Zugangs. Ein grauer Punkt kann auch eine gesperrte Box bedeuten. Unter „Details“ stehen weitere Angaben.
