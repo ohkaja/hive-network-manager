@@ -13,9 +13,21 @@ Unabhängige Home-Assistant-App zur Verwaltung mehrerer FRITZ!Boxen im gleichen 
 
 Siehe [Anleitung](hive/DOCS.md) und [lokale Installation oder Windows-Demo](hive/README.md). Bei Installation über das Repository in Automationen die tatsächlich installierte App auswählen. Die Beispiel-ID `local_hive_network` gilt nur für die lokale Installation.
 
-## Automatisierung
+## Namensabgleich ab 0.7.0
 
-Die [Blaupause](blueprints/automation/hive/hive_namen.yaml) in den gleichnamigen Unterordner von /config kopieren und die Automationen neu laden. In der Blaupause die installierte App HIF!E Manager auswählen. Bei der Auswahl von Quelle und Ziel die IPv4-Adressen der Boxen angeben. Zuerst eine Vorschau ausführen und das Ergebnis prüfen. Die Option fixed_source kann die Richtung festlegen.
+[Blueprint direkt in Home Assistant importieren](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fohkaja%2Fhive-network-manager%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fhive%2Fhive_namen.yaml)
+
+In Home Assistant eine Automation erstellen und aktivieren. Quelle und Ziel jeweils über die Geräteauswahl **oder** die IPv4-Adresse angeben. Die Auswahlliste stammt aus dem HA-Geräteregister. Pro Gerät wird genau eine MAC benötigt, die der Haupt-MAC einer freigegebenen Box entspricht. Wenn die Box fehlt oder eine andere Schnittstelle gemeldet wird, das Gerätefeld leeren und die IPv4-Adresse verwenden. Die App prüft die Identität erneut vor der Übernahme.
+
+**Auch bei bestehenden Automationen** muss in der App „Automatische Änderungen erlauben“ eingeschaltet sein, bevor ein Auftrag im Schreibmodus ausgeführt wird. Zunächst die Vorschau testen. Nach einem Update den Blueprint für die neuen Felder erneut importieren. Bestehende IPv4-Eingaben bleiben unterstützt. Der Statusbereich zeigt den letzten empfangenen Auftrag, keine Live-Abfrage der HA-Automation. Die Seite nach dem Lauf aktualisieren. Geprüft zählt Quellprofile nach Abzug geschützter und explizit ausgeschlossener MACs. Geändert zählt bestätigte Schreibvorgänge.
+
+### App-Konfiguration
+
+- `allowed_boxes` enthält die erlaubten Box-Adressen, beispielsweise `192.168.10.1,192.168.10.2`. Leer erlaubt alle von der App unterstützten privaten Box-Adressen. Die Liste begrenzt die Ziele der App. Home Assistant regelt den Zugang zur Oberfläche über Ingress.
+- `allowed_directions` begrenzt Automationsaufträge, auch Vorschauen. Beispiel für eine Richtung ist `192.168.10.2>192.168.10.1`. Mehrere Paare durch Komma trennen. Leer erlaubt beide Richtungen, soweit `fixed_source` dies zulässt.
+- `read_only` sperrt Änderungen auf allen Boxen. Lokale App-Zugänge lassen sich weiter verwalten.
+- `allow_auto_apply` ist standardmäßig aus. Der Nur-Lese-Modus hat Vorrang. Bei unterschiedlichen Änderungslimits in App und Blueprint gilt das kleinere Limit.
+- Nach dem Speichern der Optionen die App neu starten.
 
 ## Betrieb und Datenschutz
 
