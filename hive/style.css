@@ -186,12 +186,8 @@ dialog:has(.check){width:min(720px,96vw)}
  #list.network td:first-child>b,#list.network td:first-child .neutral,
  #list.network tbody td:not(:first-child):not(.state):not(.bin){display:none}
  #list.network tbody tr{grid-template-rows:auto}
- #list .mobileName,#list.leases td:first-child b{display:block;color:#193e54;font-size:16px;line-height:1.25;font-weight:700;margin:0}
- #list.network .mono,#list.leases .mono{font-size:13px;letter-spacing:0}
- #list.leases tbody tr{grid-template-rows:auto auto auto}
- #list.leases .mobileName{display:none}
- #list.leases tbody tr td:not(:first-child):not(.state):not(.bin){grid-column:1;border:0;padding:0;color:#526a80}
- #list.leases td::before{display:none!important}
+ #list .mobileName{display:block;color:#193e54;font-size:16px;line-height:1.25;font-weight:700;margin:0}
+ #list.network .mono{font-size:13px;letter-spacing:0}
 }
 
 /* Live automation state */
@@ -220,4 +216,22 @@ dialog:has(.check){width:min(720px,96vw)}
  #refresh svg{display:block}
  #mode:empty{width:0}
  .syncArea{padding:10px}
+}
+
+.stats button:last-child{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:12px}
+.pill.lease{color:#572700;background:#ffb552;border:1px solid #e48a17;font-weight:700;margin:4px 5px 0 0}
+.pill.conflict{color:#98221d;background:#ffe1de}
+.deviceTabs{display:flex;border-bottom:1px solid #c8dbe5;margin-bottom:12px}
+.deviceTabs button{flex:1;border:0;border-bottom:3px solid transparent;border-radius:0}
+.deviceTabs button[aria-pressed=true]{background:#e8f4fd;border-color:#0377bc}
+#form fieldset{margin:0;padding:0;min-width:0;border:0}
+#form [hidden]{display:none!important}
+#form .actions{flex-wrap:wrap}
+#form .actions .danger{margin-right:auto}
+#form h2,.check h3{overflow-wrap:anywhere}
+@media(max-width:570px){
+ #form .actions{gap:6px}
+ #form .actions button{flex:1;padding:9px 5px;font-size:14px}
+ #form:has(.deviceTabs) .actions:has(button[type=submit]:not([hidden])){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #form .actions .danger{margin:0}
 }

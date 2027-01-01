@@ -1,4 +1,4 @@
-# HIF!E Manager 0.7.3 · Beta
+# HIF!E Manager 0.8.0 · Beta
 
 Lokale Weboberfläche für eine oder mehrere FRITZ!Boxen im gleichen Heimnetz. Die App startet ohne vorkonfigurierte Zugangsdaten. Der automatische Namensabgleich erfordert eine separat eingerichtete HA-Automation.
 
@@ -22,8 +22,8 @@ Alternativ im Ordner hive eine virtuelle Python-Umgebung anlegen, requirements.t
 
 - FRITZ!Box-Verwaltung zeigt die erkannte Rolle pro Box. Die Mesh-Rolle stammt aus der Mesh-Liste per TR-064, zugeordnet über die eigene MAC. DHCP und Bereich stammen aus LANHostConfigManagement/GetInfo. Eine A-Antwort für fritz.box auf UDP 53 aktiviert die DNS-Prüfung. Das belegt keine DNS-Autorität und sagt nichts über den tatsächlich vom Client genutzten Resolver aus.
 - Die Netzwerkverwaltung gruppiert nach Haupt-MAC. Bei Repeatern mit identischen MAC-Listen, gegenseitig enthaltenen Haupt-MACs, gleichem Namen und gleicher IP kann ein Eintrag mehrere Haupt-MACs vertreten, falls keine weiteren Profile konkurrieren. Die ursprünglichen Profile bleiben getrennt gespeichert. Ein Zeilenklick öffnet den Vergleich. Quellnamen übernehmen, Zielboxen markieren und Vorschau prüfen. Der Auswahlkreis bestimmt die Namensquelle. Die Häkchen bestimmen die Zielboxen. Eine Texteingabe aktiviert den eigenen Namen. „Prüfen“ zeigt die IPv4-Liste und fragt bei geeigneten Namen A und PTR direkt bei den antwortenden Boxen ab.
-- DHCP-Verwaltung listet static_dhcp=1 und die aktuell gemeldete Geräte-IP. Dieser Wert kann von der gespeicherten Reservierungsadresse abweichen. „+ Reservierung“ funktioniert für bekannte Geräte mit eindeutiger IPv4. Fremde Haupt-IP, gemeldete reservierte Zieladressen und PTR-Treffer sperren einen IP-Wechsel. Offline-Geräte oder statische IPs ohne DNS-Eintrag können unerkannt bleiben. Adressplan prüfen. Bei DHCP-Änderungen den nächsten Bezug am Gerät kontrollieren.
-- Die sechs Filter zählen logische Geräte im aktuellen Such- und Boxfilter. IP-Konflikte umfassen verschiedene gemeldete IPs derselben MAC und dieselbe IP bei verschiedenen Haupt-MACs. MAC-Konflikte zeigen widersprüchliche Zuordnungen zu mehreren Profilen. Reihenfolge und doppelte Adressen bleiben beim Vergleich unberücksichtigt. Unterschiedliche MAC-Listen sind Hinweise. Bei abweichenden Haupt-MACs auf verschiedenen Boxen berücksichtigt die App explizite Schnittstellen desselben Mesh-Knotens mit gleicher IP. „Prüfen“ zeigt die Befunde und Empfehlungen. Historische Nebenadressen sind erst in der Detailprüfung verfügbar.
+- Der Filter „DHCP-Reservierungen“ zeigt static_dhcp=1 und die aktuell gemeldete Geräte-IP. Dieser Wert kann von der gespeicherten Reservierungsadresse abweichen. „+ Reservierung“ funktioniert für bekannte Geräte mit eindeutiger IPv4. Fremde Haupt-IP, gemeldete reservierte Zieladressen und PTR-Treffer sperren einen IP-Wechsel. Offline-Geräte oder statische IPs ohne DNS-Eintrag können unerkannt bleiben. Adressplan prüfen. Bei DHCP-Änderungen den nächsten Bezug am Gerät kontrollieren.
+- Die sieben Filter zählen logische Geräte im aktuellen Such- und Boxfilter. IP-Konflikte umfassen verschiedene gemeldete IPs derselben MAC und dieselbe IP bei verschiedenen Haupt-MACs. MAC-Konflikte zeigen widersprüchliche Zuordnungen zu mehreren Profilen. Reihenfolge und doppelte Adressen bleiben beim Vergleich unberücksichtigt. Unterschiedliche MAC-Listen sind Hinweise. Bei abweichenden Haupt-MACs auf verschiedenen Boxen berücksichtigt die App explizite Schnittstellen desselben Mesh-Knotens mit gleicher IP. „Prüfen“ zeigt die Befunde und Empfehlungen. Historische Nebenadressen sind erst in der Detailprüfung verfügbar.
 
 ## Betrieb und Grenzen
 
@@ -46,7 +46,7 @@ Im Ordner hive führt python -m unittest -v die Offline-Tests aus. Browserfunkti
 
 ## 0.7.0
 
-- Auf schmalen Bildschirmen zeigen Netzwerk und DHCP Gerätekarten mit direkt erreichbarem Papierkorb.
+- Auf schmalen Bildschirmen zeigt die Netzwerkverwaltung Gerätekarten mit direkt erreichbarem Papierkorb.
 - Bestätigte Mesh-Schnittstellen erhalten eine Erklärung zu 2,4 und 5 GHz. Widersprüchliche Zuordnungen bleiben sichtbar.
 - Die Startseite zeigt den letzten Abgleich mit Richtung, Zeit, Ergebnis und Protokoll. Das Info-Symbol öffnet die Einrichtung mit Direktimport.
 - Die Blaupause unterstützt die HA-Geräteauswahl, alternative IPv4-Eingabe und ein eigenes Änderungslimit. Für neue Eingabefelder die Blaupause erneut importieren.
@@ -61,14 +61,18 @@ Vor dem Update die App beenden. Unter Windows die neuen Dateien in den vorhanden
 
 - Ein Ladefenster zeigt den aktuellen Arbeitsschritt. Bis zu vier Boxen laden parallel.
 - Die Mesh-Erkennung prüft Haupt-MAC, Aliasse und Schnittstellen. Die Verwaltungs-IP dient der Gegenprüfung. Wenn eine andere verbundene Box den Teilnehmer erkennt, kann sie die fehlende Rolle liefern. Die Quelle steht auf der Boxkarte. Widersprüche lassen die Rolle offen. Die DHCP-Freigabe bleibt von der Mesh-Rolle unabhängig.
-- Die Filter Alle, Aktiv, Inaktiv, Namensabweichungen, IP-Konflikte und MAC-Konflikte lassen sich mit der Box-Auswahl und der Suche kombinieren.
+- Die Filter Alle, Aktiv, Inaktiv, Namensabweichungen, IP-Konflikte, MAC-Konflikte und DHCP-Reservierungen lassen sich mit der Box-Auswahl und der Suche kombinieren.
 - Das Zahnrad schaltet die Sicherungsabfrage für diesen Browser und diese Webadresse um. Nach dem Abschalten erscheint in jeder Vorschau ein Warnhinweis. Die letzte Schaltfläche zum Ausführen und die technischen Prüfungen bleiben erhalten.
-- Im DHCP-Dialog oder über den Papierkorb die Reservierung auf der angezeigten Box aufheben. Das Geräteprofil bleibt erhalten.
+- Im Reiter DHCP die Reservierung auf der angezeigten Box aufheben. Das Geräteprofil bleibt erhalten.
 
 
 ## Geräteprofile auf allen Boxen löschen
 
-Netzwerkverwaltung → Papierkorb oder Geräteprüfung → Auf allen Boxen löschen. Vor dem Löschen eine Sicherung jeder betroffenen Box anlegen. Alle verwalteten Boxen müssen entsperrt sein. Die App prüft die Haupt-MAC auf allen Boxen unabhängig vom Listenfilter. Nur die in der Vorschau gezeigten Profile werden gelöscht. Verwaltete Boxen, unklare MACs, Reservierungen, Freigaben und geschützte Profile blockieren die Aktion. Aktive Geräte können vorübergehend ausfallen und neu erscheinen. Manuelle Namen und Profilzuordnungen gehen verloren. Repeater können ihre Kopplung verlieren. Bei aktiven Repeatern ist die Mesh-Warnung separat zu bestätigen.
+Netzwerkverwaltung → Papierkorb oder Geräteprüfung → Löschen. Vor dem Löschen eine Sicherung jeder betroffenen Box anlegen. Alle verwalteten Boxen müssen entsperrt sein. Die App prüft die Haupt-MAC auf allen Boxen unabhängig vom Listenfilter. Nur die in der Vorschau gezeigten Profile werden gelöscht. Verwaltete Boxen, unklare MACs, Freigaben und geschützte Profile blockieren die Aktion. Aktive Geräte können vorübergehend ausfallen und neu erscheinen. Manuelle Namen und Profilzuordnungen gehen verloren. Repeater können ihre Kopplung verlieren. Bei aktiven Repeatern ist die Mesh-Warnung separat zu bestätigen.
+
+Unter „Netzwerkverwaltung“ öffnet eine Zeile die Reiter „Benamung“ und „DHCP“. Das orange DHCP-Symbol öffnet direkt die Reservierung. „+ Reservierung“ zeigt geeignete bekannte Geräte. „Reservierung aufheben“ behält das Geräteprofil.
+
+„Löschen“ entfernt die Profile auf allen Boxen einschließlich vorhandener DHCP-Reservierungen. Die gemeinsame Vorschau führt die betroffenen Boxen und IPs auf. Bei mehrdeutiger IP oder unbekannter DHCP-Rolle wird die kombinierte Aktion gesperrt. Vor dem ersten Schreibzugriff speichert die App die geprüften Profildaten lokal in delete-*.json. Diese Dateien sind keine vollständigen Sicherungen. Die App prüft die Aufhebung und löscht reservierte Profile zuletzt. Bei einem Fehler versucht sie, die Reservierung nur am weiterhin eindeutig identifizierten ursprünglichen Profil wiederherzustellen. Bereits entfernte Profile bleiben gelöscht. Bei Verbindungsverlust oder Prozessabbruch den Zustand auf den Boxen prüfen.
 
 Die Schreibvorgänge laufen nacheinander. Das erste Problem stoppt den Lauf. Bei Teilfehlern zeigt „Details anzeigen“ den Stand je Box. Erst nach „Verstanden“ schließt sich der Fehlerdialog. Die Löschung eines Profils setzt das physische Gerät nicht zurück.
 

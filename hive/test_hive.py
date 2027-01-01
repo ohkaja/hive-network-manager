@@ -35,11 +35,12 @@ class Cases(unittest.TestCase):
             main.dispatch(dict(action="apply", token="expired"))
         self.assertIsNone(main.snapshot)
 
-    def preview(self, n, op, boxes, value="Test"):
+    def preview(self, n, op, boxes, value="Test", **options):
         rows = [b["rows"][n] for b in boxes]
         return main.dispatch(
             dict(
                 action="preview",
+                **options,
                 op=op,
                 value=value,
                 mac=rows[0]["mac"],
@@ -49,6 +50,61 @@ class Cases(unittest.TestCase):
                 ],
             )
         )
+
+    def combined(self):
+        return self.preview(2,"delete",main.status()["boxes"],with_dhcp=True)
+
+    def test_combined(self):
+        plan = self.combined()
+        self.assertEqual(plan["preview"][0]["reservation"],"192.168.10.16")
+        result = main.dispatch(dict(action="apply",token=plan["token"]))
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["completed"],2)
+        self.assertNotIn("landevice102",simulation.db[self.a["host"]])
+        self.assertNotIn("landevice202",simulation.db[self.b["host"]])
+
+    def test_combined_ambiguous_ip(self):
+        row = simulation.db[self.a["host"]]["landevice102"]
+        row["iplist"][0]["entry"].append(dict(addrtype="IPv4",ip="192.168.10.64"))
+        self.assertRaises(Stop,self.combined)
+
+    def test_combined_changed(self):
+        token = self.combined()["token"]
+        simulation.db[self.b["host"]]["landevice202"]["blocked"]="1"
+        self.assertRaises(Stop,main.dispatch,dict(action="apply",token=token))
+        self.assertEqual(simulation.db[self.a["host"]]["landevice102"]["static_dhcp"],"1")
+
+    def test_combined_failures(self):
+        from contextlib import contextmanager
+        for mode in ("no_release","no_delete","changed_mac","second_delete","timeout"):
+            with self.subTest(mode=mode):
+                simulation.db=deepcopy(self.prev)
+                token=self.combined()["token"]
+                first=simulation.db[self.a["host"]]["landevice102"]
+                @contextmanager
+                def fault(box,password):
+                    with simulation.connect(box,password) as c:
+                        original=c.rest
+                        def rest(uid,method="GET",body=None):
+                            if method=="PUT" and body["static_dhcp"]=="0":
+                                if mode=="no_release":
+                                    return
+                                if mode=="timeout":
+                                    original(uid,method,body)
+                                    raise TimeoutError()
+                            if method=="DELETE":
+                                if mode=="changed_mac":
+                                    first["mac"]="02:00:00:AA:BB:01"
+                                if mode!="second_delete" or uid=="landevice102":
+                                    return
+                            return original(uid,method,body)
+                        c.rest=rest
+                        yield c
+                with patch.object(main,"connect",fault):
+                    result=main.dispatch(dict(action="apply",token=token))
+                self.assertFalse(result["ok"])
+                self.assertEqual(first["static_dhcp"],"0" if mode=="changed_mac" else "1")
+                self.assertEqual(result["completed"],int(mode=="second_delete"))
 
     def test_repeater_across_boxes(self):
         for j, b in enumerate((self.a, self.b)):

@@ -8,9 +8,11 @@ Die Boxübersicht zeigt rechts die Aktionen. Der Stift öffnet den Zugang, der P
 
 Bei mehreren DHCP-Servern zuerst die Box wählen. Der Dialog zeigt die zuständige Box. Zusammengefasste Repeater behalten die Haupt-MAC und Profil-ID jeder Box. Beim Entfernen eines Repeaters gelten die Schutzprüfungen für jedes einzelne Profil.
 
-Die sechs Filter unter Netzwerkverwaltung ersetzen Informationen. Zeile anklicken und „Prüfen“ für Hinweise öffnen. Der Papierkorb im Netzwerk entfernt das Profil auch aktiver Geräte auf allen verwalteten Boxen, auf denen es eindeutig vorhanden ist. Eine Boxauswahl im Filter schränkt die Löschung nicht ein. Alle Boxen vorher sichern und entsperren. Namen und Mesh-Kopplungen können verloren gehen. Keine automatische Rücknahme. Bei Teilfehlern die Details vor „Verstanden“ lesen.
+Die sieben Filter unter Netzwerkverwaltung ersetzen Informationen. Zeile anklicken und „Prüfen“ für Hinweise öffnen. Der Papierkorb im Netzwerk entfernt das Profil auch aktiver Geräte auf allen verwalteten Boxen, auf denen es eindeutig vorhanden ist. Eine Boxauswahl im Filter schränkt die Löschung nicht ein. Alle Boxen vorher sichern und entsperren. Namen und Mesh-Kopplungen können verloren gehen. Bei Teilfehlern die Details vor „Verstanden“ lesen.
 
-Unter DHCP hebt „Reservierung aufheben“ im Bearbeitungsdialog oder der Papierkorb nur die Reservierung der betreffenden Box auf.
+Unter „Netzwerkverwaltung“ öffnet eine Zeile die Reiter „Benamung“ und „DHCP“. Das orange DHCP-Symbol öffnet direkt die Reservierung. „+ Reservierung“ zeigt geeignete bekannte Geräte. „Reservierung aufheben“ behält das Geräteprofil.
+
+„Löschen“ entfernt die Profile auf allen Boxen einschließlich vorhandener DHCP-Reservierungen. Die gemeinsame Vorschau führt die betroffenen Boxen und IPs auf. Bei mehrdeutiger IP oder unbekannter DHCP-Rolle wird die kombinierte Aktion gesperrt. Vor dem ersten Schreibzugriff speichert die App die geprüften Profildaten lokal in delete-*.json. Diese Dateien sind keine vollständigen Sicherungen. Die App prüft die Aufhebung und löscht reservierte Profile zuletzt. Bei einem Fehler versucht sie, die Reservierung nur am weiterhin eindeutig identifizierten ursprünglichen Profil wiederherzustellen. Bereits entfernte Profile bleiben gelöscht. Bei Verbindungsverlust oder Prozessabbruch den Zustand auf den Boxen prüfen.
 
 ## Namensabgleich in der Kopfzeile
 
@@ -68,6 +70,6 @@ Der lokale App-Bezeichner ist local_hive_network. Bei abweichender Installation 
 - Nur vorhandene Zielprofile mit gleicher eindeutiger Haupt-MAC und gleicher eindeutiger IPv4 kommen infrage. Fehlende Geräte, abweichende Adressen, Mesh-Profile, MAC-Gruppen, PC-Platzhalter und Namenskonflikte werden ausgelassen. Inaktive eindeutige Profile können berücksichtigt werden.
 - manual_only ist standardmäßig true. Mit false werden auch automatisch erkannte gültige Namen berücksichtigt. exclude akzeptiert eine Liste von MAC-Adressen wie ["02:00:00:00:00:42"]. Konfigurierte Boxen und ausgeschlossene Geräte bleiben außen vor.
 - In apply überschreibt der Quellname auch manuell abweichende Namen am Ziel. Nur friendly_name wird geschrieben. Kein Löschen, kein Ändern der IP oder DHCP-Reservierung. Gegenläufige Automationen vermeiden.
-- max_changes begrenzt den gesamten Lauf. Oberhalb des Limits wird nichts geschrieben. Bei Fehlern während der Übernahme stoppt HIF!E Manager. Bereits bestätigte Änderungen bleiben bestehen. Keine automatische Rücknahme. Bei „Status offen“ das Gerät kontrollieren.
+- max_changes begrenzt den gesamten Lauf. Oberhalb des Limits wird nichts geschrieben. Bei Fehlern während der Übernahme stoppt HIF!E Manager. Bereits bestätigte Änderungen bleiben bestehen. Bei „Status offen“ das Gerät kontrollieren.
 - Die letzte Auswertung liegt in /data/sync.json, das Schreibjournal in /data/journal.jsonl. Zugänge aus den App-Optionen haben Vorrang und funktionieren unabhängig von der Webanmeldung. Automationen mit freigegebenen Webzugängen pausieren beim Sperren oder Entfernen dieser Zugänge. Zum Abschalten die Automation deaktivieren und bei Bedarf die Zugangsdaten aus der App-Konfiguration entfernen.
 - Die HA-Optionen enthalten dauerhafte Kennwörter. Zugriff auf HA, App-Daten und Backups beschränken. Die FRITZ!Box-Verbindung verwendet HTTP im vertrauenswürdigen LAN. Vor dem ersten Schreiblauf die Zielbox sichern.

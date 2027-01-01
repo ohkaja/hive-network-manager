@@ -346,9 +346,15 @@ def inspect_target(c, b, req, target, rows=None):
                 )
             body = {"ip": str(addr), "static_dhcp": "1"}
     elif deleting:
+        release_first = row["static_dhcp"] == "1" and req.get("with_dhcp") is True
+        if release_first:
+            # Reuse the complete release guard, including the single-IP and MAC checks.
+            original = inspect_target(c, b, dict(req, op="release"), target, rows)
+            check(original["ipv4"] == ips and row["ip"], "Reservierungs-IP unklar.")
+            ip(row["ip"])
         check(
-            row["active"] in ("0", "1") and row["static_dhcp"] == "0",
-            "Reservierung zuerst aufheben oder Aktivitätsstatus prüfen.",
+            row["active"] in ("0", "1") and (row["static_dhcp"] == "0" or release_first),
+            "Reservierung oder Aktivitätsstatus geändert. Neu laden.",
         )
         for k in (
             "blocked",
@@ -387,6 +393,7 @@ def inspect_target(c, b, req, target, rows=None):
     return dict(
         box=b["host"],
         before=row,
+        reservation=row["ip"] if deleting and row["static_dhcp"] == "1" else None,
         ipv4=ips,
         body=body,
         method="DELETE" if deleting else "PUT",
@@ -406,6 +413,71 @@ def inspect_target(c, b, req, target, rows=None):
         else {},
         flags=flags,
     )
+
+
+def remove_reserved(jobs, request_for):
+    """Release verified leases first. Keep reserved profiles until last."""
+    messages, attempts, removed = [], [], set()
+    if not demo:
+        path = folder / ("delete-" + secrets.token_hex(12) + ".json")
+        with path.open("x", encoding="utf8") as f:
+            json.dump([p for _, _, _, p in jobs], f)
+            f.flush()
+            os.fsync(f.fileno())
+
+    def lease(job, op):
+        c, b, t, p = job
+        req = dict(request_for(t), op=op, value=p["reservation"])
+        return inspect_target(c, b, req, t)
+
+    try:
+        prepared = []
+        for job in jobs:
+            c, b, t, p = job
+            if not p.get("reservation"):
+                prepared.append(job)
+                continue
+            check(lease(job, "release")["ipv4"] == p["ipv4"], "Reservierung geändert.")
+            attempts.append(job)
+            c.rest(t["uid"], "PUT", {"static_dhcp": "0"})
+            after = dict(t, row=dict(t["row"], static_dhcp="0"))
+            updated = inspect_target(c, b, request_for(after), after)
+            check(updated["ipv4"] == p["ipv4"] and
+                  all(updated["links"][k] == v for k,v in p["links"].items() if k != "deleteable"),
+                  "Profil nach Aufhebung verändert.")
+            messages.append(b["host"] + " · Aufhebung bestätigt")
+            prepared.append((c, b, after, updated))
+        released = {a[1]["host"] for a in attempts}
+        for c, b, t, p in sorted(prepared, key=lambda j: j[1]["host"] in released):
+            check(inspect_target(c, b, request_for(t), t) == p, "Profil geändert.")
+            c.rest(t["uid"], "DELETE")
+            check(all(r["UID"] != t["uid"] for r in inventory(c, b)), "Löschung nicht bestätigt.")
+            removed.add(b["host"])
+            messages.append(b["host"] + " · Profil entfernt")
+    except Exception as exc:
+        messages.append(b["host"] + " · " + (str(exc) if isinstance(exc, Stop) else "Status unklar.")
+                        + " Weitere Löschungen gestoppt.")
+        for job in attempts:
+            c, b, t, p = job
+            prefix = b["host"] + " · " + p["reservation"] + " · "
+            if b["host"] in removed:
+                messages.append(prefix + "Profil bereits gelöscht. Manuell prüfen.")
+                continue
+            try:
+                current = [r for r in inventory(c, b) if r["UID"] == t["uid"]]
+                if current == [t["row"]]:
+                    check(lease(job, "release")["ipv4"] == p["ipv4"], "Abweichung")
+                    messages.append(prefix + "Reservierung weiterhin vorhanden.")
+                    continue
+                after = dict(t, row=dict(t["row"], static_dhcp="0"))
+                plan = lease((c, b, after, p), "reserve")
+                check(plan["ipv4"] == p["ipv4"], "IP geändert.")
+                c.rest(t["uid"], "PUT", plan["body"])
+                check(lease(job, "release")["ipv4"] == p["ipv4"], "Abweichung")
+                messages.append(prefix + "Reservierung wiederhergestellt.")
+            except Exception:
+                messages.append(prefix + "Wiederherstellung nicht bestätigt. Profil und IP manuell prüfen.")
+    return dict(ok=len(removed)==len(jobs), completed=len(removed), total=len(jobs), messages=messages)
 
 
 def change(req, expect=None):
@@ -476,6 +548,8 @@ def change(req, expect=None):
         if expect is None:
             return result
         check(expect == result, "Zustand geändert. Vorschau erneuern.")
+        if deleting and any(p["reservation"] for p in result):
+            return remove_reserved(jobs, target_request)
         messages = []
         completed = 0
         for c, b, t, p in jobs:

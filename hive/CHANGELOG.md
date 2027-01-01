@@ -1,3 +1,9 @@
+## 0.8.0
+
+- DHCP ist in der Netzwerkverwaltung integriert. Das orange DHCP-Symbol öffnet den Reiter direkt. Der neue Filter zählt auch inaktive Geräte mit Reservierung.
+- Die Geräteansicht trennt Benamung und DHCP. „Prüfen“ und „Löschen“ stehen unten.
+- Die normale Löschbestätigung umfasst auch die Reservierung. Bei einem Fehler versucht die App, sie am eindeutig identifizierten ursprünglichen Profil wiederherzustellen. Bereits gelöschte Profile bleiben gelöscht.
+
 ## 0.7.3
 
 - Der Namensabgleich ist jetzt über das Symbol mit zwei Pfeilen in der Kopfzeile erreichbar. Der Dialog bündelt Status, letztes Protokoll, Hinweise und Blueprint-Import.
