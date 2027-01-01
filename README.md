@@ -2,7 +2,7 @@
 
 HIF!E Manager verwaltet eine oder mehrere FRITZ!Boxen im selben Heimnetz über Home Assistant. Die App vergleicht Gerätenamen, zeigt Mesh-Verbindungen und verwaltet DHCP-Reservierungen. Mesh-Master, DHCP-Server und DNS-Dienst können auf unterschiedlichen Boxen laufen.
 
-**Beta · Stand 0.9.0** · [Releases](https://github.com/ohkaja/hive-network-manager/releases) · [Änderungsverlauf](hive/CHANGELOG.md) · [Technische Anleitung](hive/DOCS.md)
+**Beta · Stand 0.9.1** · [Releases](https://github.com/ohkaja/hive-network-manager/releases) · [Änderungsverlauf](hive/CHANGELOG.md) · [Technische Anleitung](hive/DOCS.md)
 
 Die App ist auf FRITZ!OS 8.55 mit V2-Anmeldung ausgelegt. Sie nutzt TR-064 sowie interne, versionsabhängige Schnittstellen von FRITZ!OS (`query.lua` und REST).
 
@@ -47,7 +47,7 @@ Die App prüft die Zuordnung erneut und verarbeitet die Boxen nacheinander. Bei 
 
 ## Sicherungen unter Home Assistant
 
-Ein separates Kennwort in der App-Konfiguration setzen, die App neu starten und je Box über **… → Sicherung aktivieren** das Zertifikat prüfen. Standardmäßig bleiben zehn Exporte pro Box im privaten Speicher. Der Zeitplan benötigt keinen Blueprint. Die interaktive Vorschau zeigt je Box, ob eine aktuelle Sicherung vorliegt.
+Unter **Backupeinstellungen** ein separates Kennwort mit mindestens acht Zeichen setzen, die App neu starten und je Box über **… → Sicherung aktivieren** das Zertifikat prüfen. Standardmäßig bleiben zehn Exporte pro Box im privaten Speicher. Der Zeitplan benötigt keinen Blueprint. Die interaktive Vorschau zeigt je Box, ob eine aktuelle Sicherung vorliegt.
 
 Für den optionalen Speicherort `/share/HIFE/Backups` erhält die App Schreibzugriff auf den HA-Freigabeordner. Die allgemeine Geräteabfrage nutzt weiterhin HTTP, der Export HTTPS. [Einrichtung, Aufbewahrung und Grenzen](hive/DOCS.md)
 
@@ -71,6 +71,8 @@ Das Protokoll zeigt den letzten Auftrag mit Richtung, Zeit und Ergebnis. Seit 0.
 - Nach einem Update den Blueprint für neue Felder erneut importieren und einmal ausführen. Bei älteren Blueprints die Automation im Statusdialog manuell auswählen.
 
 ### App-Konfiguration
+
+Die folgenden Optionen stehen unter **FRITZ!Box-Konfiguration**. Vor dem Update von 0.9.0 die bisherigen Optionen sichern und nach dem Update beide Abschnitte prüfen. [Hinweise zur Umstellung](hive/DOCS.md)
 
 - `allowed_boxes` enthält die erlaubten Box-Adressen, beispielsweise `192.168.10.1,192.168.10.2`. Leer erlaubt alle von der App unterstützten privaten Box-Adressen. Die Liste begrenzt die Ziele der App. Home Assistant regelt den Zugang zur Oberfläche über Ingress.
 - `allowed_directions` begrenzt Automationsaufträge, auch Vorschauen. Beispiel für eine Richtung ist `192.168.10.2>192.168.10.1`. Mehrere Paare durch Komma trennen. Leer erlaubt beide Richtungen, soweit `fixed_source` dies zulässt.
