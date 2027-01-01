@@ -1,4 +1,4 @@
-# HIF!E Manager 0.6.0 · Beta
+# HIF!E Manager 0.6.1 · Beta
 
 Lokale Weboberfläche für eine oder mehrere FRITZ!Boxen im gleichen Heimnetz. Die App startet ohne vorkonfigurierte Zugangsdaten. Der automatische Namensabgleich erfordert eine separat eingerichtete HA-Automation.
 
@@ -44,7 +44,7 @@ Im Ordner hive führt python -m unittest -v die Offline-Tests aus. Browserfunkti
 - https://fritz.support/resources/TR-064_LAN_Host_Config_Management.pdf
 - https://fritz.support/resources/TR-064_First_Steps.pdf
 
-## Update auf 0.6.0
+## Update auf 0.6.1
 
 Bei Einrichtung über GitHub in Home Assistant das angebotene Update installieren. Nach einem Neustart die Boxen erneut entsperren.
 

@@ -1,3 +1,8 @@
+## 0.6.1
+
+- Bei Erfolg erscheint ein grüner Haken im hellgrünen Kreis. Bei Fehlern und Teilerfolgen erscheint ein rotes X im hellroten Kreis.
+- Erfolgsdialoge schließen nach 1,9 Sekunden. Fehler bleiben bis zur Bestätigung mit „Verstanden“ sichtbar.
+
 ## 0.6.0
 
 - Netzwerkverwaltung mit sechs Filteransichten, Zählern und Befunden in der Geräteprüfung. Der separate Reiter Informationen entfällt.

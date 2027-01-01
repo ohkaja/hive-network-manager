@@ -32,13 +32,18 @@ const labels=['Alle','Aktiv','Inaktiv','Namensabweichungen','IP-Konflikte','MAC-
 const managed=r=>boxes.some(b=>b.mac===r.mac.toUpperCase()||b.host===r.ip)
 const deleteButton=r=>managed(r)?'':btn('delete','Auf allen Boxen löschen',r.i,'danger')
 let acknowledge=false, closeTimer
+function resultIcon(ok){
+    const path=ok?'M18 32l9 9 19-20':'M21 21l22 22M43 21L21 43'
+    return '<svg class="resultIcon" role="img" aria-label="'+(ok?'Erfolg':'Fehler')+'" viewBox="0 0 64 64" width="64" height="64">'+
+        '<circle cx="32" cy="32" r="31"/><path d="'+path+'" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>'
+}
 function outcome(ok,title,lines=[]){
     clearTimeout(closeTimer)
     handler=null
     acknowledge=!ok
     overlay.close()
     const detail=lines.map(esc).join('<br>')
-    $('#form').innerHTML='<div class="result '+(ok?'success':'failure')+'" role="'+(ok?'status':'alert')+'"><strong>'+(ok?'[OK]':'[X]')+'</strong><h2>'+esc(title)+'</h2></div>'+
+    $('#form').innerHTML='<div class="result '+(ok?'success':'failure')+'" role="'+(ok?'status':'alert')+'">'+resultIcon(ok)+'<h2>'+esc(title)+'</h2></div>'+
         (ok?'<div class="recap">'+detail+'</div>':'<details class="summary"><summary>Details anzeigen</summary><div class="recap">'+detail+'</div></details><div class="actions">'+btn('ack','Verstanden','','primary')+'</div>')
     if(!dialog.open)dialog.showModal()
     dialog.scrollTop=0

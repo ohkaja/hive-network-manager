@@ -100,9 +100,9 @@ dialog:has(.check){width:min(720px,96vw)}
 .stats button small{font-size:13px;hyphens:auto}
 .stats button[aria-pressed=true] small{color:#064d80;font-weight:650}
 .result{text-align:center;padding:14px 0;overflow-wrap:anywhere}
-.result strong{font:700 33px/1.5 monospace}
-.success strong{color:#087044}
-.failure strong{color:#b01c1c}
+.resultIcon{display:block;margin:0 auto 14px}
+.success .resultIcon{color:#087044;fill:#c8f4d8}
+.failure .resultIcon{color:#b51e2a;fill:#ffdadb}
 .recap{font-size:14px;line-height:1.75;overflow-wrap:anywhere;background:#f3f7fa;border-radius:6px;padding:12px;margin-top:8px}
 .recap:empty{display:none}
 .summary summary{text-decoration:underline;text-underline-offset:3px}
