@@ -34,6 +34,8 @@ def short(raw):
             dict(
                 id=uid,
                 mac=key(n.get("device_mac_address")),
+                interfaces=sorted({key(p.get("mac_address")) for p in n.get("node_interfaces") or []
+                                   if isinstance(p, dict)} - {""}),
                 aliases=sorted({key(m) for m in aliases} - {""}),
                 name=n.get("device_friendly_name") or n.get("device_name") or "",
                 model=n.get("device_model") or "",
@@ -250,7 +252,99 @@ def forest(boxes, only=None):
     return dict(nodes=list(nodes.values()), trees=trees, loose=loose)
 
 
+def mac_findings(items):
+    """Compare reported addresses without changing rows used for write verification."""
+    profiles = []
+    owners = defaultdict(list)
+    by_main = defaultdict(list)
+    mesh = defaultdict(set)
+    for box in items:
+        box["mac_notes"] = {}
+        box["mesh_peers"] = defaultdict(list)
+        if box.get("locked"):
+            continue
+        for node in box.get("_graph", {}).get("nodes", []):
+            if node.get("role") not in ("master", "slave", "repeater") and not re.search(
+                r"fritz!(?:box|repeater|wlan)", node.get("model", ""), re.I
+            ):
+                continue
+            members = frozenset(filter(None, (key(m) for m in [
+                node["mac"], *node["aliases"], *node.get("interfaces", [])
+            ])))
+            for addr in members:
+                mesh[addr].add(members)
+        for row in box["rows"]:
+            primary = key(row["mac"])
+            listed = {key(v) for v in row["maclist"].split(",")} - {""}
+            addresses = listed | ({primary} if primary else set())
+            i = len(profiles)
+            profiles.append((box, row, primary, addresses))
+            if primary:
+                by_main[primary].append(i)
+            for addr in addresses:
+                owners[addr].append(i)
+
+    def fmt(addr):
+        return ":".join(addr[j:j+2] for j in range(0, 12, 2))
+
+    def note(i, title, description, kind="alias"):
+        box, row, _, _ = profiles[i]
+        box["mac_notes"].setdefault(row["UID"], []).append([title, description, kind])
+
+    def label(i):
+        b, r, primary, _ = profiles[i]
+        device = r["friendly_name"] or r["name"] or r["UID"]
+        return f'{b["name"]} / {device} ({r["ip"] or "ohne IP"}, {r["UID"]}, Haupt-MAC {fmt(primary) or "fehlt"})'
+
+    for i, (box, row, primary, addresses) in enumerate(profiles):
+        if not primary:
+            note(i, "Haupt-MAC fehlt oder ist ungültig", "Keine eindeutige Zuordnung möglich.")
+        peers = by_main.get(primary, [])
+        if len(peers) > 1:
+            common = set.intersection(*(profiles[j][3] for j in peers))
+            extra = addresses - common
+            if extra:
+                note(i, "Abweichende MAC-Liste", "Nicht auf allen Boxen gemeldet: " +
+                     ", ".join(map(fmt, sorted(extra))) + ". Schnittstellen vergleichen.")
+        elif len(addresses) > 1 and not mesh.get(primary):
+            note(i, "Weitere MAC-Adressen", "Nur eine Box meldet dieses Profil. "
+                 "Schnittstellen und mögliche gemeinsame Profile prüfen.")
+
+        # A device name containing a hardware ID can expose an otherwise hidden
+        # merged profile. A name alone is not sufficient proof of a conflict.
+        match = re.fullmatch(r"shelly[\w-]*-([0-9a-f]{12})", row["name"], re.I)
+        if match and primary and key(match[1]) and key(match[1]) != primary:
+            note(i, "Shelly-Kennung weicht ab",
+                 f'Name enthält {fmt(key(match[1]))}, Haupt-MAC ist {fmt(primary)}. Geräteprofil prüfen.')
+
+        collisions = defaultdict(list)
+        for addr in addresses:
+            for j in owners[addr]:
+                if j == i:
+                    continue
+                other_box, other_row, other_main, other_addresses = profiles[j]
+                if box is not other_box:
+                    if primary and primary == other_main:
+                        continue
+                    # Only an explicit mesh node with both interfaces and the
+                    # same IP can explain differing primary MACs across boxes.
+                    if (row["ip"] and row["ip"] == other_row["ip"]
+                            and primary and other_main and any(
+                                addresses | other_addresses <= node for node in mesh.get(primary, ())
+                            ) and all(all(primary in n and other_main in n for n in mesh[m])
+                                      for m in (primary, other_main))):
+                        if other_main not in box["mesh_peers"][row["UID"]]:
+                            box["mesh_peers"][row["UID"]].append(other_main)
+                        continue
+                collisions[j].append(addr)
+        for j, shared in collisions.items():
+            shared_text = ", ".join(map(fmt, sorted(shared)))
+            note(i, "MAC mehrfach zugeordnet",
+                 f"{shared_text} bei {label(i)} und {label(j)}. Profile vor Änderungen vergleichen.", "mac")
+
+
 def views(items):
+    mac_findings(items)
     result = {
         k: forest(items, k or None)
         for k in [""] + [b["host"] for b in items if not b["locked"]]

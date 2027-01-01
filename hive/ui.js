@@ -121,6 +121,7 @@ async function run(fn) {
     }
 }
 
+const macKey=value=>value.replace(/[-:. ]/g,'').toUpperCase()
 function load(data) {
     maps=data.maps||{}
     folded.clear()
@@ -143,23 +144,20 @@ function load(data) {
     const map = new Map();
     issues = []
     rows.forEach(r => {
-        let k = r.mac.toUpperCase() || 'unknown' + r.i
+        let k = macKey(r.mac) || 'unknown' + r.i
         if (!map.has(k)) map.set(k, [])
         map.get(k).push(r)
     })
     groups = [...map.values()].sort((a, b) => a[0].ip.localeCompare(b[0].ip, 'de', {
         numeric: true
     }))
-    const macSets=rows.map(x=>new Set([x.mac,...x.maclist.split(',')].map(v=>v.trim().toUpperCase()).filter(Boolean)))
     for (let g of groups) {
         let r = g[0]
         if (new Set(g.map(x => name(x).toLowerCase())).size > 1) issues.push([r, 'Abweichende Namen', 'Namen vergleichen und Zielboxen auswählen.', 'diff'])
         if (new Set(g.map(x => x.ip).filter(Boolean)).size > 1) issues.push([r, 'Verschiedene IP-Adressen', 'Gerätedetails und DHCP-Zuordnung vergleichen.', 'ip'])
         for (let x of g) {
-            if (macSets[x.i].size>1) issues.push([x,'Weitere MAC-Adresse','Mesh-Alias oder gemeinsames Profil prüfen.','mac'])
-            if(!x.mac || rows.some(y=>y!==x&&(x.b===y.b || y.mac.toUpperCase()!==x.mac.toUpperCase())&&[...macSets[x.i]].some(m=>macSets[y.i].has(m))))
-                issues.push([x,'MAC-Zuordnung unklar','Haupt-MAC und MAC-Liste der beteiligten Geräte vergleichen.','mac'])
-            if (x.ip && rows.some(y => y.ip === x.ip && y.mac.toUpperCase() !== x.mac.toUpperCase())) issues.push([x, 'IP mehrfach zugeordnet', 'Aktivität und MAC-Adressen vergleichen.', 'ip'])
+            for(const note of boxes[x.b].mac_notes?.[x.UID] || [])issues.push([x,...note])
+            if (x.ip && rows.some(y => y.ip === x.ip && macKey(y.mac)!==macKey(x.mac) && !boxes[x.b].mesh_peers?.[x.UID]?.includes(macKey(y.mac)))) issues.push([x, 'IP mehrfach zugeordnet', 'Aktivität und MAC-Adressen vergleichen.', 'ip'])
             if(x.active==='0'&&protectedDevice(x))issues.push([x,'Infrastruktur inaktiv','Mesh-Status prüfen. Ausgemusterte Repeater lassen sich in der Geräteprüfung entfernen.','detail'])
             if (x.active === '0' && x.static_dhcp === '0' && !protectedDevice(x)) issues.push([x, 'Inaktives Profil', 'Auch ausgeschaltete Geräte erscheinen hier. Nur dauerhaft entfernte Geräte löschen.', 'delete'])
         }
@@ -239,7 +237,8 @@ function list() {
             filters.forEach((f,i)=>{if(flags.has(f))counts[i]++})
             if(!flags.has(filter))continue
             const tags=['diff','ip','mac'].map((key,i)=>flags.has(key)?pill(['Name','IP','MAC'][i],'amber'):'').join(' ')
-            addRow(r,on,'edit',[info(r)+tags,...boxes.map((b,i)=>g.filter(x=>x.b===i).map(x=>esc(name(x))+(r.ip!==x.ip?'<small>'+esc(x.ip)+'</small>':'')).join('<br>')||'—')],!g.some(managed))
+            const hint=flags.has('alias')&&!flags.has('mac')?pill('MAC-Hinweis','neutral'):''
+            addRow(r,on,'edit',[info(r)+tags+hint,...boxes.map((b,i)=>g.filter(x=>x.b===i).map(x=>esc(name(x))+(r.ip!==x.ip?'<small>'+esc(x.ip)+'</small>':'')).join('<br>')||'—')],!g.some(managed))
         }
         document.querySelectorAll('.stats button').forEach((el,i)=>{
             el.setAttribute('aria-pressed',String(filter===filters[i]))
@@ -257,7 +256,7 @@ function list() {
 
 function findings(group){
     const hits=issues.filter(v=>group.includes(v[0]))
-    return hits.map(([x,title,tip])=>'<div class="finding"><b>'+esc(title)+'</b><small>'+esc(boxes[x.b].name)+'</small>'+esc(tip)+'</div>').join('')
+    return hits.map(([x,title,tip,kind])=>'<div class="finding'+(kind==='alias'?' neutral':'')+'"><b>'+esc(title)+'</b><small>'+esc(boxes[x.b].name)+'</small>'+esc(tip)+'</div>').join('')
 }
 function facts(pairs){
     return '<dl class="facts">'+pairs.map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(v||'—')+'</dd>').join('')+'</dl>'
@@ -410,7 +409,8 @@ async function action(a, i) {
     }
     if (a === 'edit') {
         const g = groups.find(g => g.includes(r))
-        const checkBtn=btn('detail','Prüfen',r.i)+deleteButton(r)
+        const conflict=issues.some(([x,,,kind])=>kind==='mac'&&g.includes(x))
+        const checkBtn=btn('detail',conflict?'MAC-Konflikt prüfen':'Prüfen',r.i)+deleteButton(r)
         if(g.some(protectedDevice)){
             modal('Infrastruktur · '+name(r),g.map(tile).join('')+'<p>Namensänderung für dieses Infrastrukturprofil gesperrt.</p>'+checkBtn)
             return
@@ -446,7 +446,10 @@ async function action(a, i) {
         const editing=!!$('#form [name=source]')
         const draft=editing?new FormData($('form')):null
         const hits=findings(group)
+        const normalized=group.map(x=>[...new Set([x.mac,...x.maclist.split(',')].map(macKey).filter(a=>/^[A-F0-9]{12}$/.test(a)&&a!=='000000000000'))].sort().join(','))
+        const sameAliases=normalized.length>1&&normalized[0].includes(',')&&new Set(normalized).size===1
         let html='<p class="mono">'+esc(r.mac)+'</p>'+(hits?'<details class="summary" open><summary>Hinweise und Empfehlungen</summary>'+hits+'</details>':'')
+        if(sameAliases)html+='<div class="finding neutral">Übereinstimmende MAC-Listen · '+normalized[0].split(',').length+' Adressen einschließlich Haupt-MAC</div>'
         for (let x of group) {
             html+='<article class="check"><div class="bar"><h3>'+esc(boxes[x.b].name)+'</h3>'+pill(live(x)?'Aktiv':'Inaktiv',live(x)?'green':'')+'</div><strong>'+esc(name(x))+'</strong>'
             html+=facts([['Aktuelle IP',x.ip],['Reservierung',reserved(x)?'Ja':'Nein']])
@@ -532,7 +535,7 @@ function mapRows(n){
     return n.profiles.map(([h,u])=>rows.find(r=>boxes[r.b].host===h&&r.UID===u)).filter(Boolean)
 }
 function alerts(n){
-    return [...new Set([...n.flags,...issues.filter(v=>v[3]!=='delete'&&mapRows(n).includes(v[0])).map(v=>v[1])])]
+    return [...new Set([...n.flags,...issues.filter(v=>!['delete','alias'].includes(v[3])&&mapRows(n).includes(v[0])).map(v=>v[1])])]
 }
 function draw(){
     const m=maps[view]

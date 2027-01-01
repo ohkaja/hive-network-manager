@@ -1,3 +1,9 @@
+## 0.6.2
+
+- Mehrere MAC-Adressen eines Profils lösen allein keinen Konflikt mehr aus. Listen werden unabhängig von Reihenfolge, Schreibweise und Duplikaten verglichen.
+- Die Geräteprüfung zeigt abweichende Aliasse als Hinweise. Bei Konflikten nennt sie die gemeinsame MAC und beide Profile samt Box, IP und Profil-ID.
+- Die bisherigen Schutzprüfungen für Schreibzugriffe und Löschungen bleiben aktiv.
+
 ## 0.6.1
 
 - Bei Erfolg erscheint ein grüner Haken im hellgrünen Kreis. Bei Fehlern und Teilerfolgen erscheint ein rotes X im hellroten Kreis.

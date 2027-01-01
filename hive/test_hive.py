@@ -282,5 +282,71 @@ class TopologyTests(unittest.TestCase):
         self.assertEqual(forest([]), dict(nodes=[], loose=[], trees=[]))
 
 
+class MacTests(unittest.TestCase):
+    # Synthetic addresses only. The same repeater is seen by two independent boxes.
+    def setUp(self):
+        self.addresses = [f"02:00:00:77:00:{i:02X}" for i in range(10)]
+        self.boxes = [
+            dict(name=label, rows=[dict(UID=f"landevice{i}", name="Repeater",
+                 friendly_name="Repeater", mac=self.addresses[0],
+                 maclist=",".join(self.addresses), ip="192.168.10.80")])
+            for i, label in enumerate(["Router", "Master"])
+        ]
+        self.a, self.b = (b["rows"][0] for b in self.boxes)
+
+    def notes(self, kind):
+        from topology import mac_findings
+        mac_findings(self.boxes)
+        return [text for b in self.boxes for notes in b["mac_notes"].values()
+                for _, text, group in notes if group == kind]
+
+    def test_equal_lists(self):
+        self.b["maclist"] = ",".join(reversed(self.addresses * 2)).lower().replace(":", "-")
+        self.assertFalse(self.notes("mac"))
+        self.assertFalse(self.notes("alias"))
+
+    def test_one_box(self):
+        self.boxes.pop()
+        self.assertFalse(self.notes("mac"))
+
+    def test_differing_lists(self):
+        self.b["maclist"] = ",".join(self.addresses[:-1])
+        self.assertFalse(self.notes("mac"))
+        self.assertIn(self.addresses[-1], self.notes("alias")[0])
+
+    def test_shelly_merged(self):
+        self.a.update(name="Light", maclist=self.addresses[1])
+        self.b.update(name="Desk", friendly_name="Desk", mac=self.addresses[1], maclist="")
+        hits = self.notes("mac")
+        self.assertEqual(len(hits), 2)
+        for text in hits:
+            for value in ("Router", "Master", "Desk", self.addresses[1], "landevice0", "landevice1"):
+                self.assertIn(value, text)
+
+    def test_duplicate_local_uid_profiles(self):
+        self.boxes[0]["rows"].append(dict(self.a, UID="landevice3"))
+        self.assertEqual(len(self.notes("mac")), 2)
+
+    def test_confirmed_interfaces(self):
+        from topology import short
+        self.b["mac"] = self.addresses[1]
+        self.boxes[0]["_graph"] = short([dict(uid="node1", device_model="FRITZ!Repeater 2400",
+            device_mac_address=self.addresses[0], device_mac_address_aliases=self.addresses[2:],
+            node_interfaces=[dict(mac_address=self.addresses[1])])])
+        self.assertFalse(self.notes("mac"))
+        self.b["ip"] = "192.168.10.81"
+        self.assertEqual(len(self.notes("mac")), 2)
+
+    def test_shelly_id_warning(self):
+        self.a["name"] = "ShellyPlusPlugS-020000770001"
+        self.assertIn(self.addresses[1], self.notes("alias")[0])
+        self.assertFalse(self.notes("mac"))
+
+    def test_real_collision_despite_same_lists(self):
+        self.boxes[0]["rows"].append(dict(self.a, UID="landevice3", friendly_name="Plug",
+                                          mac=self.addresses[2], maclist=""))
+        self.assertTrue(any("Plug" in note for note in self.notes("mac")))
+
+
 if __name__ == "__main__":
     unittest.main()
