@@ -1,3 +1,8 @@
+## 0.8.3
+
+- Nur Löschbuttons in Dialogen sind rot gefüllt. Die Papierkörbe der Geräteliste und Boxübersicht sowie das Boxmenü haben wieder ihren bisherigen Stil.
+- Der Titel für die Home-Assistant-Seitenleiste lautet „HIF!E“. Der App-Name bleibt „HIF!E Manager“.
+
 ## 0.8.2
 
 - Die Boxübersicht zeigt aktive DHCP-Server in Orange und bestätigte DNS-Dienste in Lila.

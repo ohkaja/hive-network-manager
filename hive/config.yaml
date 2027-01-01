@@ -1,6 +1,6 @@
 name: HIF!E Manager
 slug: hive_network
-version: "0.8.2"
+version: "0.8.3"
 description: FRITZ!Box-Geräte vergleichen, Namen synchronisieren und DHCP verwalten.
 arch: [amd64, aarch64]
 startup: application
@@ -9,7 +9,7 @@ init: false
 ingress: true
 ingress_port: 8099
 panel_admin: true
-panel_title: HIF!E Manager
+panel_title: "HIF!E"
 panel_icon: mdi:lan
 stdin: true
 options:

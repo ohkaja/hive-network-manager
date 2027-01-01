@@ -68,7 +68,8 @@ body.wait{opacity:1}
 #list td.state,#list td.bin,#list th:last-child,#list th:has(+th:empty){text-align:center;min-width:68px;width:1%}
 #list td.bin,#list th:empty{min-width:46px;padding:4px}
 .dot{display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--dot);box-shadow:0 0 0 4px color-mix(in srgb,var(--dot) 12%,transparent)}
-.trash{width:40px;height:40px;padding:0}
+.trash{background:transparent;color:#9e3733;width:40px;height:40px;padding:0;border-color:transparent}
+.trash:hover,.trash:focus-visible{background:#ffeeeb;border-color:#efb6b2}
 
 #list .amber{margin-top:5px;font-size:12px}
 .finding,.check{padding:14px;border:1px solid #d5e0e9;border-radius:8px;margin:12px 0;overflow-wrap:anywhere}
@@ -155,6 +156,9 @@ dialog:has(.check){width:min(720px,96vw)}
 .boxTools{position:relative;margin-right:-7px}
 .boxTool{background:transparent;border:0;width:38px;height:40px;padding:0}
 .boxTool:is(:hover,:focus-visible,[aria-expanded=true]){background:#e8f4fc}
+.boxTool[data-act=remove]{color:#ac3632}
+.boxTool[data-act=remove]:hover{background:#fff0ee}
+.boxMenu .danger{color:#b62a26}
 .boxMenu{position:absolute;top:100%;right:0;z-index:5;background:white;padding:5px;border:1px solid #d5e0e8;border-radius:9px;box-shadow:0 6px 26px #18384c26;width:184px}
 .boxMenu button{border:0;width:100%;justify-content:flex-start;padding:12px}
 .boxMenu button:hover{background:#edf5fa}
@@ -237,8 +241,8 @@ dialog:has(.check){width:min(720px,96vw)}
  #form .actions [data-act=delete]{margin:0}
 }
 
-button:is(.danger,.trash,.boxTool[data-act=remove]){background:#bb2828;color:#fff;border-color:#bb2828}
-button:is(.danger,.trash,.boxTool[data-act=remove]):is(:hover,:focus-visible){background:#971c1c;color:#fff;border-color:#971c1c}
+#form button.danger{background:#bb2828;color:#fff;border-color:#bb2828}
+#form button.danger:is(:hover,:focus-visible){background:#971c1c;color:#fff;border-color:#971c1c}
 .modalHeading{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:8px}
 .modalHeading h2{flex:1;min-width:0;margin:6px 0}
 .modalClose{flex:none;display:grid;place-items:center;width:40px;height:40px;padding:0;margin:0;background:transparent;border:0;color:#446579}
