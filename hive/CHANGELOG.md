@@ -1,3 +1,8 @@
+## 0.8.4
+
+- VPN-Profile tragen in der Netzwerkverwaltung eine türkise VPN-Markierung und sind über die Suche nach „VPN“ auffindbar. Die FRITZ!Box-Kennung entscheidet über die Zuordnung.
+- Ein Klick öffnet die Geräteprüfung. Die VPN-Verwaltung bleibt in FRITZ!OS.
+
 ## 0.8.3
 
 - Nur Löschbuttons in Dialogen sind rot gefüllt. Die Papierkörbe der Geräteliste und Boxübersicht sowie das Boxmenü haben wieder ihren bisherigen Stil.

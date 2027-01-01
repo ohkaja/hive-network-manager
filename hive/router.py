@@ -23,7 +23,13 @@ def normalize(row):
         isinstance(row, dict) and all(k in row for k in fields.split(",")),
         "Geräteliste unvollständig.",
     )
-    return {k: str(row[k]) for k in fields.split(",")}
+    result = {k: str(row[k]) for k in fields.split(",")}
+    flags = row.get("flags", "")
+    if isinstance(flags, str):
+        flags = re.split(r"[,;\s]+", flags)
+    if isinstance(flags, list) and any(str(flag).lower() == "vpn" for flag in flags):
+        result["vpn"] = True
+    return result
 
 
 class Router:
@@ -73,7 +79,7 @@ class Router:
             "/query.lua",
             params={
                 "sid": self.sid,
-                "devices": f"landevice:settings/landevice/list({fields})",
+                "devices": f"landevice:settings/landevice/list({fields},flags)",
             },
         ).json()
         return [normalize(r) for r in data["devices"]]

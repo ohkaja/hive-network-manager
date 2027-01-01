@@ -30,7 +30,7 @@ const protectedDevice=r=>/fritz!|(?:^|[- ])rpt[-_ ]?[0-9]+|repeater/i.test(r.nam
 const filters=['','on','off','diff','ip','mac','dhcp']
 const labels=['Alle','Aktiv','Inaktiv','Namensabweichungen','IP-Konflikte','MAC-Konflikte','DHCP-Reservierungen']
 const managed=r=>boxes.some(b=>b.mac===r.mac.toUpperCase()||b.host===r.ip)
-const deleteButton=r=>settings.read_only||managed(r)?'':btn('delete','Löschen',r.i,'danger')
+const deleteButton=r=>settings.read_only||managed(r)||r.vpn?'':btn('delete','Löschen',r.i,'danger')
 let acknowledge=false, closeTimer
 function resultIcon(ok){
     const path=ok?'M18 32l9 9 19-20':'M21 21l22 22M43 21L21 43'
@@ -268,8 +268,9 @@ function load(data) {
         for (let x of g) {
             for(const note of boxes[x.b].mac_notes?.[x.UID] || [])issues.push([x,...note])
             if (x.ip && rows.some(y => y.ip === x.ip && macKey(y.mac)!==macKey(x.mac) && !boxes[x.b].mesh_peers?.[x.UID]?.includes(macKey(y.mac)))) issues.push([x, 'IP mehrfach zugeordnet', 'Aktivität und MAC-Adressen vergleichen.', 'ip'])
-            if(x.active==='0'&&protectedDevice(x))issues.push([x,'Infrastruktur inaktiv','Mesh-Status prüfen. Ausgemusterte Repeater lassen sich in der Geräteprüfung entfernen.','detail'])
-            if (x.active === '0' && x.static_dhcp === '0' && !protectedDevice(x)) issues.push([x, 'Inaktives Profil', 'Auch ausgeschaltete Geräte erscheinen hier. Nur dauerhaft entfernte Geräte löschen.', 'delete'])
+            if(x.vpn)issues.push([x,'VPN-Profil','Inaktiv bedeutet, dass aktuell keine VPN-Verbindung besteht. Zugang in der FRITZ!Box verwalten.','detail'])
+            else if(x.active==='0'&&protectedDevice(x))issues.push([x,'Infrastruktur inaktiv','Mesh-Status prüfen. Ausgemusterte Repeater lassen sich in der Geräteprüfung entfernen.','detail'])
+            if (!x.vpn && x.active === '0' && x.static_dhcp === '0' && !protectedDevice(x)) issues.push([x, 'Inaktives Profil', 'Auch ausgeschaltete Geräte erscheinen hier. Nur dauerhaft entfernte Geräte löschen.', 'delete'])
         }
     }
     if (!boxes.length) page = 0
@@ -348,20 +349,20 @@ function render() {
 }
 
 function list() {
-    const ok = r => [r.name, r.friendly_name, r.ip, r.mac, r.maclist, boxes[r.b].name].join(' ').toLowerCase().includes(term.trim().toLowerCase())
+    const ok = r => [r.vpn?'VPN':'',r.name, r.friendly_name, r.ip, r.mac, r.maclist, boxes[r.b].name].join(' ').toLowerCase().includes(term.trim().toLowerCase())
     let head = [],
         body = []
     const info = r => '<b>' + esc(r.ip || 'Ohne IP') + '</b><small class="mono">' + esc(r.mac) + '</small>'
-    const deviceLabel=(x,lease)=>lease
-        ? '<span class="deviceLabel"><span>'+esc(name(x))+'</span>'+btn('dhcp','DHCP',x.i,'pill lease')+'</span>'
+    const deviceLabel=(x,lease,vpn=x.vpn)=>lease||vpn
+        ? '<span class="deviceLabel"><span>'+esc(name(x))+'</span>'+(vpn?pill('VPN','vpnProfile'):'')+(lease?btn('dhcp','DHCP',x.i,'pill lease'):'')+'</span>'
         : esc(name(x))
-    function addRow(r,on,act,cells,trash=false,lease=false){
+    function addRow(r,on,act,cells,trash=false,lease=false,vpn=false){
         const label=on?'Aktiv':'Inaktiv'
         const status='<span class="dot" role="img" aria-label="'+label+'" title="'+label+'"></span>'
         const labelTrash='Geräteprofil auf allen Boxen löschen'
         const remove=trash&&!settings.read_only?'<button type="button" class="trash" data-act="delete" data-id="'+r.i+'" title="'+labelTrash+'" aria-label="'+labelTrash+'"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg></button>':''
         body.push('<tr tabindex="0" data-id="'+r.i+'" data-act="'+act+'" class="'+(on?'online':'offline')+'">'+
-            cells.map((v,j)=>'<td data-label="'+esc(head[j])+'">'+(j===0?'<strong class="mobileName">'+deviceLabel(r,lease)+'</strong>':'')+v+'</td>').join('')+'<td class="state">'+status+'</td>'+'<td class="bin">'+remove+'</td>'+'</tr>')
+            cells.map((v,j)=>'<td data-label="'+esc(head[j])+'">'+(j===0?'<strong class="mobileName">'+deviceLabel(r,lease,vpn)+'</strong>':'')+v+'</td>').join('')+'<td class="state">'+status+'</td>'+'<td class="bin">'+remove+'</td>'+'</tr>')
     }
     if (page===1) {
         head=['IP / MAC',...boxes.map(b=>b.name),'Status','']
@@ -378,7 +379,7 @@ function list() {
             if(!flags.has(filter))continue
             const tags=['diff','ip','mac'].map((key,i)=>flags.has(key)?pill(['Name','IP','MAC'][i],i?'conflict':'amber'):'').join(' ')
             const hint=flags.has('alias')&&!flags.has('mac')?pill('MAC-Hinweis','neutral'):''
-            addRow(r,on,'edit',[info(r)+tags+hint,...boxes.map((b,i)=>g.filter(x=>x.b===i).map(x=>deviceLabel(x,reserved(x))+(r.ip!==x.ip?'<small>'+esc(x.ip)+'</small>':'')).join('<br>')||'—')],!g.some(managed),flags.has('dhcp'))
+            addRow(r,on,'edit',[info(r)+tags+hint,...boxes.map((b,i)=>g.filter(x=>x.b===i).map(x=>deviceLabel(x,reserved(x))+(r.ip!==x.ip?'<small>'+esc(x.ip)+'</small>':'')).join('<br>')||'—')],!g.some(x=>managed(x)||x.vpn),flags.has('dhcp'),g.some(x=>x.vpn))
         }
         document.querySelectorAll('.stats button').forEach((el,i)=>{
             el.setAttribute('aria-pressed',String(filter===filters[i]))
@@ -570,6 +571,7 @@ async function action(a, i) {
         }),true);
         return
     }
+    if (a === 'edit' && r.vpn)return action('detail',i)
     if (a === 'edit' || a === 'dhcp') {
         const g = groups.find(g => g.includes(r))
         const locked=g.some(protectedDevice)||settings.read_only
@@ -620,7 +622,7 @@ async function action(a, i) {
         const server=a==='reserve'?r.b:a==='new-on'?i:servers[0]
         if(!servers.includes(server))throw Error('Kein bestätigter DHCP-Server.')
         const title='DHCP-Reservierung auf '+boxes[server].name
-        const valid = a !== 'reserve' ? rows.filter(x => x.b===server && x.static_dhcp === '0' && x.ip && !protectedDevice(x)&&!managed(x)) : [r]
+        const valid = a !== 'reserve' ? rows.filter(x => x.b===server && !x.vpn && x.static_dhcp === '0' && x.ip && !protectedDevice(x)&&!managed(x)) : [r]
         if (!valid.length) throw Error('Kein erkanntes Gerät mit IPv4 verfügbar.')
         modal(title, '<label>Erkanntes Gerät<select name="device">' + valid.map(x => '<option value="' + x.i + '">' + esc(name(x) + ' · ' + x.ip + ' · ' + x.mac) + '</option>').join('') + '</select></label>' + field('Gewünschte IPv4-Adresse', 'value', valid[0].ip) + '<small>Die aktuelle Geräte-IP kann vom gespeicherten DHCP-Wert abweichen. Der Client muss DHCP verwenden.</small>'+(a==='reserve'&&reserved(r)?'<div class="line">'+btn('release','Reservierung aufheben',r.i,'danger')+'</div>':''), 'Vorschau', f => preview('reserve', [rows[Number(f.get('device'))]], f.get('value').trim()))
         $('[name=device]').onchange = e => {
@@ -668,7 +670,7 @@ async function action(a, i) {
             } else html+='<small>DNS-Prüfung nicht verfügbar</small>'
             html+='</article>'
         }
-        if(!settings.read_only&&!group.some(protectedDevice))html+=btn('backedit',draft?'Zurück zur Bearbeitung':'Namen bearbeiten',r.i)
+        if(!settings.read_only&&!group.some(x=>x.vpn||protectedDevice(x)))html+=btn('backedit',draft?'Zurück zur Bearbeitung':'Namen bearbeiten',r.i)
         modal('Geräteprüfung',html)
         $('#form .actions').insertAdjacentHTML('afterbegin',deleteButton(r))
         const back=$('[data-act=backedit]')

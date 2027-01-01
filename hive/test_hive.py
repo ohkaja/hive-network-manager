@@ -18,6 +18,15 @@ class Cases(unittest.TestCase):
         simulation.db = self.prev
         main.plans.clear()
 
+    def test_vpn_marker(self):
+        profile = simulation.db[self.a["host"]]["landevice106"]
+        profile.update(mac="", maclist="", flags="vpn")
+        for flags, expected in [("vpn", True), ("other, vpn", True), (["VPN"], True),
+                                ("", False), ("vpn_client", False), (None, False)]:
+            profile["flags"] = flags
+            row = main.status()["boxes"][0]["rows"][6]
+            self.assertEqual(row.get("vpn", False), expected)
+
     def test_startup_snapshot(self):
         with patch.object(main, "status", wraps=main.status) as status:
             self.assertTrue(main.dispatch(dict(action="startup"))["cached"])
