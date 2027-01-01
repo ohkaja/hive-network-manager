@@ -2,7 +2,7 @@
 
 HIF!E Manager verwaltet eine oder mehrere FRITZ!Boxen im selben Heimnetz über Home Assistant. Die App vergleicht Gerätenamen, zeigt Mesh-Verbindungen und verwaltet DHCP-Reservierungen. Mesh-Master, DHCP-Server und DNS-Dienst können auf unterschiedlichen Boxen laufen.
 
-**Beta · Stand 0.8.5** · [Releases](https://github.com/ohkaja/hive-network-manager/releases) · [Änderungsverlauf](hive/CHANGELOG.md) · [Technische Anleitung](hive/DOCS.md)
+**Beta · Stand 0.9.0** · [Releases](https://github.com/ohkaja/hive-network-manager/releases) · [Änderungsverlauf](hive/CHANGELOG.md) · [Technische Anleitung](hive/DOCS.md)
 
 Die App ist auf FRITZ!OS 8.55 mit V2-Anmeldung ausgelegt. Sie nutzt TR-064 sowie interne, versionsabhängige Schnittstellen von FRITZ!OS (`query.lua` und REST).
 
@@ -25,6 +25,7 @@ Nach dem Start öffnet **HIF!E** in der Home-Assistant-Seitenleiste die App. Bei
 | --- | --- |
 | FRITZ!Box-Verwaltung | Boxen hinzufügen, Zugänge bearbeiten oder sperren. Der Punkt zeigt die Erreichbarkeit an. Die Boxkarte nennt Mesh-Rolle, DHCP (orange), DNS (lila), IP, MAC, Modell und Firmware. |
 | Netzwerkverwaltung | Geräte suchen und nach Aktivität, Namensabweichungen, IP- oder MAC-Konflikten und DHCP-Reservierungen filtern. Eine Zeile öffnet **Benamung** und **DHCP**. |
+| Sicherungen (HA) | Pro Box automatische oder manuelle Konfigurationsexporte erstellen, herunterladen und löschen. |
 | Netzwerkübersicht | Die von der FRITZ!Box gemeldete Mesh-Topologie und die Verbindungen der Geräte ansehen. |
 
 Die App ermittelt die Mesh-Rolle anhand der eigenen MAC in der TR-064-Mesh-Liste. DHCP-Status und Adressbereich stammen aus `LANHostConfigManagement/GetInfo`. Eine A-Antwort für `fritz.box` auf UDP-Port 53 zeigt, dass die Box auf die DNS-Anfrage antwortet. Welchen DNS-Server ein Endgerät verwendet, lässt sich daraus nicht ableiten.
@@ -43,6 +44,12 @@ Die orange **DHCP**-Markierung öffnet die Reservierung direkt. **+ Reservierung
 > **Löschen wirkt auf alle verwalteten Boxen**, auch bei aktivem Listenfilter. Alle Boxen müssen entsperrt sein. Die gemeinsame Vorschau umfasst auch vorhandene DHCP-Reservierungen. Vorher jede betroffene Box sichern.
 
 Die App prüft die Zuordnung erneut und verarbeitet die Boxen nacheinander. Bei einem Fehler stoppt sie und versucht, eine aufgehobene Reservierung am noch eindeutig erkennbaren ursprünglichen Profil wiederherzustellen. Bereits gelöschte Profile bleiben gelöscht. HTTP 200 bestätigt die Annahme der Löschung. Aktive Geräte können erneut erscheinen und Repeater ihre Mesh-Kopplung verlieren.
+
+## Sicherungen unter Home Assistant
+
+Ein separates Kennwort in der App-Konfiguration setzen, die App neu starten und je Box über **… → Sicherung aktivieren** das Zertifikat prüfen. Standardmäßig bleiben zehn Exporte pro Box im privaten Speicher. Der Zeitplan benötigt keinen Blueprint. Die interaktive Vorschau zeigt je Box, ob eine aktuelle Sicherung vorliegt.
+
+Für den optionalen Speicherort `/share/HIFE/Backups` erhält die App Schreibzugriff auf den HA-Freigabeordner. Die allgemeine Geräteabfrage nutzt weiterhin HTTP, der Export HTTPS. [Einrichtung, Aufbewahrung und Grenzen](hive/DOCS.md)
 
 ## Automatischer Namensabgleich
 
