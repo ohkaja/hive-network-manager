@@ -67,10 +67,12 @@ function confirmBackup(){
 const protectedDevice=r=>/fritz!|(?:^|[- ])rpt[-_ ]?[0-9]+|repeater/i.test(r.name+' '+r.friendly_name)||boxes.some(b=>b.mac===r.mac.toUpperCase())
 const conflictKinds=['diff','ip','mac']
 const byName=new Intl.Collator('de',{numeric:true,sensitivity:'base'})
-const filters=['','on','off','problems','diff','ip','mac','dhcp','vpn']
-const labels=['Alle','Aktiv','Inaktiv','Probleme','Namen','IP-Konflikte','MAC-Konflikte','DHCP','VPN']
+const filters=['','on','off','problems','diff','ip','mac','dhcp','vpn','returned']
+const labels=['Alle','Aktiv','Inaktiv','Probleme','Namen','IP-Konflikte','MAC-Konflikte','DHCP','VPN','Wieder erkannt']
 const managed=r=>boxes.some(b=>b.mac===r.mac.toUpperCase()||b.host===r.ip)
-const deleteButton=r=>settings.read_only||managed(r)||r.vpn?'':btn('delete','Löschen',r.i,'danger')
+const canClean=g=>boxes.length>1&&g.length&&!settings.read_only&&g.every(x=>!live(x)&&!reserved(x)&&!x.vpn&&!protectedDevice(x)&&x.mac&&macKey(x.mac)===macKey(g[0].mac))
+const cleanButton=g=>canClean(g)?btn('cleanup','Mesh bereinigen',g[0].i,'danger'):''
+const deleteButton=r=>settings.read_only||managed(r)||r.vpn||groups.find(g=>g.includes(r))?.some(x=>x.compact)?'':btn('delete','Löschen',r.i,'danger')
 let acknowledge=false, closeTimer
 function resultIcon(ok){
     const path=ok?'M18 32l9 9 19-20':'M21 21l22 22M43 21L21 43'
@@ -485,7 +487,7 @@ function boxCard(b,i){
     const actions='<div class="boxTools">'+tool('box_info','Boxdetails anzeigen',i)+(demo?'':tool('login',b.locked?'Anmelden':'Zugang ändern',i)+tool('remove','Box entfernen',i)+
         (extra?tool('more','Weitere Aktionen',i)+'<div class="boxMenu" id="more'+i+'" hidden>'+extra+'</div>':''))+'</div>'
     return '<article class="card routerCard"><div class="routerTop">'+disc('router-wireless')+'<span class="dot '+(online?'up':'down')+'" role="img" aria-label="'+status+'" title="'+status+'"></span>'+
-        '<h2>'+esc(b.name||b.host)+'</h2>'+actions+'</div><div class="boxTitle">'+badges(b)+backupBadge(b)+'</div>'+
+        '<h2>'+esc(b.name||b.host)+'</h2>'+actions+'</div><div class="boxTitle">'+badges(b)+(b.compact?pill('Reduziertes Profil','neutral'):'')+backupBadge(b)+'</div>'+
         '<div class="routerMeta"><span>'+esc(b.host)+'</span> · <span>'+esc(b.mac)+'</span><small>'+esc([b.model,b.firmware].filter(Boolean).join(' · FRITZ!OS '))+'</small></div>'+
         '</article>'
 }
@@ -529,7 +531,7 @@ function render() {
     const online = boxes.filter(b => !b.locked),
         dhcp = online.filter(b => b.dhcp === true)
     const top = [online.filter(b=>!b.error).length+' von '+boxes.length+' online',groups.length+' Geräte · '+groups.filter(g=>g.some(live)).length+' aktiv', 'Verbindungen laut FRITZ!Box. Gestrichelte Linien markieren unsichere LAN-Pfade.'][page]
-    let s = '<div class="bar"><h1>' + ['FRITZ!Boxen','Geräte','Mesh-Übersicht'][page] + '</h1>' + (page === 0 && !demo ? btn('add', '＋ Box hinzufügen', '', 'primary') : page === 1 && dhcp.length && !settings.read_only ? btn('new', '＋ Reservierung', '', 'primary') : '') + '</div><p>' + top + '</p>'
+    let s = '<div class="bar"><h1>' + ['FRITZ!Boxen','Geräte','Mesh-Übersicht'][page] + '</h1>' + (page === 0 && !demo ? btn('add', '＋ Box / Repeater', '', 'primary') : page === 1 && dhcp.length && !settings.read_only ? btn('new', '＋ Reservierung', '', 'primary') : '') + '</div><p>' + top + '</p>'
     if (online.length !== boxes.length && page) s += '<div class="warn">Nicht alle Boxen sind verbunden. Ergebnisse unvollständig.</div>'
     if(settings.read_only)s+='<div class="warn">Nur-Lese-Modus aktiv · Änderungen an FRITZ!Boxen sind gesperrt.</div>'
     if(page===2){showMap(s);return}
@@ -545,6 +547,7 @@ function render() {
             (assistant?status(3,'backup-restore','Sicherungen',backupConfig.smb?backupConfig.primary+' und SMB · '+backupConfig.smb:backupConfig.path||'Speicher und Automatik'):'')+'</article>'
         }
     } else {
+        if(groups.some(g=>g.some(x=>returnsFor(x).length)))s+='<div class="warn" role="status">Die Boxen melden zuvor entfernte MAC-Adressen. Der Filter „Wieder erkannt“ zeigt die betroffenen Geräte.</div>'
         const stats='<div class="stats">'+labels.map((t,i)=>'<button data-act="stat" data-id="'+i+'"><b>0</b><small>'+t+'</small></button>').join('')+'</div>'
         if (page === 1 && !dhcp.length) s += '<div class="warn">Kein bestätigter DHCP-Server. TR-064 und Box-Anmeldung prüfen.</div>'
         if (page === 1 && dhcp.length > 1) s += '<div class="warn">Mehrere DHCP-Server aktiv. Prüfe, ob sie getrennte Netze versorgen.</div>'
@@ -562,6 +565,11 @@ function render() {
     }
 }
 
+const returnsFor=x=>boxes[x.b].returns?.[x.UID]||[]
+function returnText(x,event){
+    const link=event.alias?'Treffer in MAC-Liste':event.uid===x.UID?'Gleiche Profil-ID erneut sichtbar':'Neue Profil-ID'
+    return boxes[x.b].name+' · '+link+' · '+event.mac+' · '+event.uid+' → '+x.UID
+}
 function list() {
     const ok = r => [r.vpn?'VPN':'',r.displayModel,r.name, r.friendly_name, r.ip, r.mac, r.maclist, boxes[r.b].name].join(' ').toLowerCase().includes(term.trim().toLowerCase())
     let head = [],
@@ -597,17 +605,19 @@ function list() {
             for(const [x,,,kind] of issues)if(g.includes(x))flags.add(kind)
             if(conflictKinds.some(kind=>flags.has(kind)))flags.add('problems')
             if(g.some(x=>x.vpn))flags.add("vpn")
+            if(g.some(x=>returnsFor(x).length))flags.add('returned')
             if(g.some(reserved))flags.add("dhcp")
             filters.forEach((f,i)=>{if(flags.has(f))counts[i]++})
             if(!flags.has(filter))continue
             const tags=conflictKinds.map((key,i)=>flags.has(key)?pill(['Name','IP','MAC'][i],i?'conflict':'amber'):'').join(' ')
             const hint=flags.has('alias')&&!flags.has('mac')?pill('MAC-Hinweis','neutral'):''
-            addRow(r,on,'edit',[info(r)+tags+hint,...boxes.map((b,i)=>g.filter(x=>x.b===i).map(x=>deviceLabel(x,reserved(x))+(r.ip!==x.ip?'<small>'+esc(x.ip)+'</small>':'')).join('<br>')||'—')],!g.some(x=>managed(x)||x.vpn),flags.has('dhcp'),g.some(x=>x.vpn))
+            const seen=g.some(x=>returnsFor(x).length)?pill('Wieder erkannt','amber'):''
+            addRow(r,on,'edit',[info(r)+seen+tags+hint,...boxes.map((b,i)=>g.filter(x=>x.b===i).map(x=>deviceLabel(x,reserved(x))+(r.ip!==x.ip?'<small>'+esc(x.ip)+'</small>':'')).join('<br>')||'—')],!g.some(x=>managed(x)||x.vpn)&&(!g.some(x=>x.compact)||canClean(g)),flags.has('dhcp'),g.some(x=>x.vpn))
         }
         document.querySelectorAll('.stats button').forEach((el,i)=>{
             el.setAttribute('aria-pressed',String(filter===filters[i]))
             el.querySelector('b').textContent=counts[i]
-            el.hidden=[...conflictKinds,'problems','vpn'].includes(filters[i]) && !counts[i] && filter!==filters[i]
+            el.hidden=[...conflictKinds,'problems','vpn','returned'].includes(filters[i]) && !counts[i] && filter!==filters[i]
         })
     }
     $('#list').className='network'
@@ -616,6 +626,8 @@ function list() {
 
 function findings(group){
     const hits=issues.filter(v=>group.includes(v[0]))
+    for(const x of group)for(const e of returnsFor(x))
+        hits.unshift([x,'Wieder erkannt',returnText(x,e)+' · Löschung bestätigt am '+when(e.at/1000)+' · WLAN-Verweis vorher: '+(e.wlan||'—'),'alias'])
     if (group.some(x=>/repeater|(?:^|-)rpt-?\d/i.test(name(x))) && !hits.some(v=>v[3]==='mesh'))
         hits.push([group[0],'WLAN-Repeater','Je nach Verbindung können Boxen die MAC der 2,4- oder 5-GHz-Schnittstelle melden. Bei unklarer Zuordnung die Mesh-Details vergleichen.','mesh'])
     return hits.map(([x,title,tip,kind])=>'<div class="finding'+(['alias','mesh'].includes(kind)?' neutral':'')+'"><b>'+esc(title)+'</b><small>'+esc(boxes[x.b].name)+'</small>'+esc(tip)+'</div>').join('')
@@ -644,12 +656,29 @@ async function reload(action = 'status', arg = {}) {
     load(data)
     const errors=boxes.filter(b=>b.error).map(b=>b.host+' · '+b.error)
     if(errors.length)return outcome(false,'Mindestens eine Box konnte nicht geladen werden.',errors)
-    if(assistant&&action==='add'&&arg.isNew){
+    if(assistant&&action==='add'&&arg.isNew&&!boxes.find(x=>x.host===arg.host)?.compact){
         const b=boxes.find(x=>x.host===arg.host)
         const hint=!backupConfig.ready?'Zuerst ein Sicherungskennwort in der HA-App-Konfiguration setzen.':!b.remembered?'Zuerst den Box-Zugang speichern.':''
         return modal('Automatische Sicherung aktivieren?', '<p>'+esc(b.name)+' wurde verbunden.</p><p>'+esc(hint||'Jetzt eine erste Sicherung erstellen und danach alle '+backupConfig.interval+' Stunden automatisch sichern?')+'</p>',hint?null:'Aktivieren',()=>startBackup(b,true))
     }
     if(action!=='status')outcome(true,({add:'Box verbunden',lock:'Box gesperrt',forget:'Gespeicherter Zugang gelöscht',remove:'Box entfernt'})[action])
+}
+let followTimers=[]
+function followDeletion(){
+    followTimers.forEach(clearTimeout)
+    followTimers=[15000,60000].map(delay=>setTimeout(async()=>{
+        const id=revision
+        try{
+            const fresh=await send('status',{})
+            if(id!==revision)return
+            pendingLive=fresh
+            applyPending()
+        }catch{
+            if(id!==revision)return
+            $('#cache').hidden=false
+            $('#cache').textContent='Löschkontrolle fehlgeschlagen. Bitte aktualisieren.'
+        }
+    },delay))
 }
 async function preview(op, items, value = '') {
     const res = await api('preview', {
@@ -663,13 +692,31 @@ async function preview(op, items, value = '') {
             row: r.row
         }))
     })
-    let text = res.preview.map((p, i) => tile(items[i]) + '<b>' + esc(({
+    const cleaning=op==='cleanup', removing=cleaning||op==='delete'
+    let text = res.preview.map((p, i) => tile(items.find(x=>boxes[x.b].host===p.box)||items[i]) + '<b>' + esc(({
         name: 'Neuer Name · ' + value,
         reserve: 'Reservieren · ' + value,
         release: 'Reservierung aufheben',
         delete: 'Profil löschen · '+(live(items[i])?'aktiv':'inaktiv')
     })[op]) + '</b><small>IPv4 im Profil · ' + esc(p.ipv4.join(', ') || '—') + '</small>').join('')
     text += '<div class="warn">Änderung an ' + items.length + ' Box(en). Unterbrechung möglich. ' + (op === 'delete' ? 'Alle zugehörigen Geräteeinstellungen gehen verloren. Gelöschte Profile lassen sich nicht automatisch zurückholen. Neuerkennung ungewiss.' : op === 'reserve' ? 'Andere statische Geräte können unsichtbar sein. Zieladresse selbst prüfen. Die neue IP wird gegebenenfalls erst beim nächsten DHCP-Bezug aktiv.' : '') + '</div>'
+    if(cleaning){
+        const count=res.preview.filter(p=>p.method==='DELETE').length
+        text='<p>'+esc(items[0].mac)+' · '+boxes.length+' verwaltete Geräte geprüft</p>'+
+            res.preview.map(p=>{
+                const b=boxes.find(x=>x.host===p.box)
+                const sources=b.wlan_sources?.[macKey(p.before.mac)]
+                return '<div class="tile"><b>'+esc(b.name)+(p.master?' · Mesh-Master':'')+'</b>'+
+                    '<small>'+esc([p.before.name,p.before.UID,p.before.ip].filter(Boolean).join(' · '))+'</small>'+
+                    (sources?.length?'<small>WLAN-Quelle laut Mesh · '+esc(sources.join(', '))+'</small>':'')+
+                    (p.reason?pill('Ausgelassen','amber')+' '+esc(p.reason):pill('Löschen','neutral')+
+                    '<small>'+esc([p.links.wlan_UIDs?'WLAN-Verweis '+p.links.wlan_UIDs:'',p.links.mesh_UIDs?'Mesh-ID '+p.links.mesh_UIDs:''].filter(Boolean).join(' · ')||'Lokales Profil')+'</small>')+'</div>'
+            }).join('')
+        const absent=boxes.filter(b=>!res.preview.some(p=>p.box===b.host))
+        if(absent.length)text+='<small>Kein Profil · '+esc(absent.map(b=>b.name).join(', '))+'</small>'
+        if(!count)return modal('Kein Profil löschbar',text)
+        text+='<div class="warn">'+count+' inaktive Profile samt Geräteeinstellungen in dieser Reihenfolge löschen? Nur eingebundene Boxen werden geprüft. Keine automatische Rücknahme. WLAN-Einträge können erhalten bleiben und Profile erneut erscheinen.</div>'
+    }
     if(res.preview.some(p=>p.method==='POST'))text+='<div class="warn"><b>Neues Profil auf der DHCP-Box · experimentell</b><p>FRITZ!OS kann die Anlage ablehnen. Bei unklarer Antwort die Geräteliste prüfen. Es erfolgt kein zweiter Schreibversuch.</p></div>'
     const leases=res.preview.filter(p=>p.reservation)
     if(op==='delete'){
@@ -693,7 +740,7 @@ async function preview(op, items, value = '') {
         }
         if(op==='reserve')text+='<label><input type="checkbox" required> IP-Verfügbarkeit bestätigt</label>'
     }else text+=confirmBackup()?'<label><input type="checkbox" required> Ziel und Sicherung geprüft'+(op==='reserve'?', IP-Verfügbarkeit bestätigt':'')+'</label>':'<div class="warn">Sicherungsabfrage deaktiviert. Eine aktuelle Sicherung wird vorausgesetzt.</div>'
-    modal('Änderung bestätigen', text, demo ? 'Simulieren' : op==='delete'?'Löschen':'Jetzt ausführen', async f => {
+    modal(cleaning?'Mesh bereinigen':'Änderung bestätigen', text, demo ? 'Simulieren' : removing?'Löschen':'Jetzt ausführen', async f => {
         let data
         try{
             data=await api('apply',{token:res.token,waived:f.getAll('waived'),mesh_confirm:f.has('mesh_confirm')})
@@ -701,23 +748,37 @@ async function preview(op, items, value = '') {
             outcome(false,'Ausführung nicht bestätigt.',[e.message,'Vor einem weiteren Versuch den Zustand aktualisieren.'])
             return
         }
+        if(removing&&data.completed)followDeletion()
+        let returned=false
         const lines=data.messages.slice()
         let ok=data.ok===true
-        let title=ok?(op==='delete'?'Löschung angenommen':'Änderung bestätigt'):data.completed?'Teilweise ausgeführt ('+data.completed+' von '+data.total+')':'Ausführung nicht bestätigt'
+        let title=ok?(removing?'Profil entfernt · Nachprüfung läuft':'Änderung bestätigt'):data.completed?'Teilweise ausgeführt ('+data.completed+' von '+data.total+')':'Ausführung nicht bestätigt'
         try{
             const fresh=await send('status',{})
             load(fresh)
             for(const b of boxes){
                 if(b.error){ok=false;lines.push(b.host+' · '+b.error)}
-                if(op==='delete'&&b.rows.some(x=>res.preview.some(p=>p.box===b.host&&p.before.UID===x.UID))){
+                if(removing&&res.preview.some(p=>p.box===b.host)&&b.locked){
+                    ok=false
+                    lines.push(b.host+' · Box gesperrt. Kontrolle unvollständig.')
+                }
+                if(removing&&b.rows.some(x=>res.preview.some(p=>p.method!=='SKIP'&&p.box===b.host&&p.before.UID===x.UID))){
                     ok=false
                     lines.push(b.host+' · Alte Profil-ID noch vorhanden. Zustand prüfen.')
                 }
             }
+            if(removing)for(const x of rows)for(const event of returnsFor(x)){
+                if(res.preview.some(p=>p.box===boxes[x.b].host&&p.before.UID===event.uid&&p.before.mac.toUpperCase()===event.mac)){
+                    returned=true
+                    lines.push(returnText(x,event))
+                }
+            }
         }catch(e){ok=false;lines.push('Aktualisierung fehlgeschlagen. '+e.message)}
+        if(cleaning&&!data.ok&&data.completed)title='Mesh teilweise bereinigt ('+data.completed+' von '+data.total+')'
         if(!ok&&data.ok)title='Änderung angenommen, Kontrolle unvollständig'
+        if(returned&&ok){ok=false;title='Profil entfernt, MAC wieder erkannt'}
         outcome(ok,(demo?'Simulation · ':'')+title,lines)
-    }, op==='delete'||op==='release')
+    }, removing||op==='release')
 }
 const dhcpServers=()=>boxes.map((b,j)=>j).filter(j=>!boxes[j].locked&&!boxes[j].error&&boxes[j].dhcp===true)
 const reservableDevice=x=>!x.vpn&&!managed(x)&&!protectedDevice(x)&&/^[A-F0-9]{12}$/.test(macKey(x.mac))
@@ -832,7 +893,7 @@ async function action(a, i) {
         const options='<label><input type="checkbox" name="remember" '+(existing?.remembered?'checked':'')+'> Zugang speichern und nach Neustart anmelden</label>'+
             '<small>Verschlüsselt mit lokalem Schlüssel. Wer auf die App-Daten samt Schlüssel oder ein vollständiges Backup zugreift, kann das Kennwort lesen. Sperren pausiert die Anmeldung.</small>'+
             (assistant?'<label><input type="checkbox" name="shared" '+(existing?.shared?'checked':'')+'> Auch für Automationen freigeben</label>':'')
-        modal('FRITZ!Box verbinden', (existing ? '<p>' + esc(b.host) + '</p>' : field('Lokale IPv4-Adresse', 'host')) + field('FRITZ!Box-Benutzer', 'user', existing?.user) + field('Kennwort', 'password', '', 'password') + options + '<small>Nur im vertrauenswürdigen LAN verwenden. Die Box-Verbindung nutzt HTTP. Alle Nutzer dieser App teilen freigeschaltete Boxen bis zum Sperren oder Neustart.</small>', 'Verbindung prüfen', f => reload('add', {
+        modal('Box oder Repeater verbinden', (existing ? '<p>' + esc(b.host) + '</p>' : field('Lokale IPv4-Adresse', 'host')) + field('Benutzer (bei reiner Kennwortanmeldung leer lassen)', 'user', existing?.user).replace(' required>', '>') + field('Kennwort', 'password', '', 'password') + options + '<small>Nur im vertrauenswürdigen LAN verwenden. Die Verbindung nutzt HTTP. Für ältere Repeater wird bei Bedarf die ältere FRITZ!OS-Anmeldung verwendet. Alle Nutzer dieser App teilen freigeschaltete Boxen bis zum Sperren oder Neustart.</small>', 'Verbindung prüfen', f => reload('add', {
             host: existing?.host || f.get('host').trim(), isNew:!existing,
             user: f.get('user'),
             password: f.get('password'), remember:f.has('remember'),shared:f.has('shared')
@@ -860,11 +921,11 @@ async function action(a, i) {
     if (a === 'edit' && r.vpn)return action('detail',i)
     if (a === 'edit' || a === 'dhcp') {
         const g = groups.find(g => g.includes(r))
-        const locked=g.some(protectedDevice)||settings.read_only
+        const locked=g.every(x=>x.compact)||g.some(protectedDevice)||settings.read_only
         const joined=new Set(g.map(x=>macKey(x.mac))).size>1
         const caption=joined?'<div class="finding neutral">Mehrere Schnittstellen desselben Mesh-Geräts erkannt.</div>':''
         const names=g.map((x,j)=>'<label class="choice"><input type="radio" name="source" value="'+x.i+'" '+(j===0?'checked':'')+'><span>'+esc(name(x))+'<small>'+esc(boxes[x.b].name)+' · '+esc(x.ip)+'</small></span></label>').join('')
-        const targets=g.map(x=>'<label class="choice"><input type="checkbox" name="target" value="'+x.i+'" '+(g.length===1?'checked':'')+'>'+esc(boxes[x.b].name)+'</label>').join('')
+        const targets=g.filter(x=>!x.compact).map(x=>'<label class="choice"><input type="checkbox" name="target" value="'+x.i+'" '+(g.length===1?'checked':'')+'>'+esc(boxes[x.b].name)+'</label>').join('')
         const naming=locked?caption+g.map(tile).join('')+'<p>Namensänderung gesperrt.</p>':
             '<h3>Welchen Namen übernehmen?</h3>'+names+'<label class="choice"><input type="radio" name="source" value="manual">Eigener Name</label>'+field('Neuer Name','value',name(g[0]))+'<h3>Auf diesen Boxen ändern</h3>'+targets
         const tabs='<div class="deviceTabs">'+btn('naming','Benamung')+btn('leases','DHCP')+'</div>'
@@ -874,6 +935,7 @@ async function action(a, i) {
             if(!selected.length)throw Error('Mindestens eine Zielbox auswählen.')
             return preview('name',selected,f.get('value'))
         })
+        if(canClean(g))$('#naming').insertAdjacentHTML('beforeend','<div class="tile"><b>Inaktive Profile</b><small>Alle verbundenen Boxen und Repeater prüfen. Vor dem Löschen erscheint eine Vorschau.</small>'+cleanButton(g)+'</div>')
         const footer=$('#form .actions')
         footer.insertAdjacentHTML('afterbegin',deleteButton(r)+btn('detail','Prüfen',r.i))
         const leases=$('#leases')
@@ -916,7 +978,15 @@ async function action(a, i) {
         return reservationForm(fixed??servers[0],source)
     }
     if(a==='release')return preview(a,[r])
-    if(a==='delete')return preview('delete',groups.find(g=>g.includes(r)))
+    if(a==='cleanup')return preview('cleanup',groups.find(g=>g.includes(r)))
+    if(a==='delete'){
+        const g=groups.find(g=>g.includes(r))
+        if(g.some(x=>x.compact)){
+            if(canClean(g))return preview('cleanup',g)
+            throw Error('Reduziertes Repeaterprofil. Nur eindeutig inaktive Geräte ohne Reservierung lassen sich im Mesh bereinigen.')
+        }
+        return preview('delete',g)
+    }
     if (a === 'detail') {
         const group = groups.find(g => g.includes(r))
         const editing=!!$('#form [name=source]')
@@ -928,14 +998,18 @@ async function action(a, i) {
         if(sameAliases)html+='<div class="finding neutral">Übereinstimmende MAC-Listen · '+normalized[0].split(',').length+' Adressen einschließlich Haupt-MAC</div>'
         for (let x of group) {
             html+='<article class="check"><div class="bar"><h3>'+esc(boxes[x.b].name)+'</h3>'+pill(live(x)?'Aktiv':'Inaktiv',live(x)?'green':'')+'</div><strong>'+esc(name(x))+'</strong>'
-            html+=facts([['Haupt-MAC',x.mac],['Aktuelle IP',x.ip],['Reservierung',reserved(x)?'Ja':'Nein']])
+            const reports=boxes[x.b].wlan_sources?.[macKey(x.mac)]
+            if(reports?.length)html+='<small>WLAN-Quelle laut Mesh · '+esc(reports.join(', '))+'</small>'
+            html+=facts([['Haupt-MAC',x.mac],['Aktuelle IP',x.ip],['Reservierung',x.compact?'Nicht gemeldet':reserved(x)?'Ja':'Nein']])
             try {
                 const d = await api('detail', {
                     host: boxes[x.b].host,
                     row: x.row
                 })
                 html+=facts([['IPv4 im Profil',d.ipv4.join(', ')],['Nachbarname',d.neighbor]])
-                html+='<details><summary>Technische Details</summary>'+facts([['Profil-ID',x.UID],['MAC-Liste',x.maclist],['Mesh-ID',d.mesh],['Modell',d.model],['Nexus',d.nexus]])+'</details>'
+                if(d.wlan?.length&&!live(x)&&!x.ip&&!d.mesh?.length)
+                    html+='<div class="finding neutral">Inaktives Profil mit WLAN-Verweis, ohne aktuelle IP und Mesh-ID. Die Box kennt die MAC noch. Eine erneute Erkennung ist möglich.</div>'
+                html+='<details><summary>Technische Details</summary>'+facts([['Profil-ID',x.UID],['MAC-Liste',x.maclist],['Mesh-ID',d.mesh],['WLAN-Verweis',d.wlan],['Modell',d.model],['Nexus',d.nexus]])+'</details>'
             } catch (e) {
                 html += '<div class="error">' + esc(e.message) + '</div>'
             }
@@ -956,7 +1030,7 @@ async function action(a, i) {
             html+='</article>'
         }
         if(!settings.read_only&&!group.some(x=>x.vpn||protectedDevice(x)))html+=btn('backedit',draft?'Zurück zur Bearbeitung':'Namen bearbeiten',r.i)
-        modal('Geräteprüfung',html)
+        modal('Geräteprüfung',html+cleanButton(group))
         $('#form .actions').insertAdjacentHTML('afterbegin',deleteButton(r))
         const back=$('[data-act=backedit]')
         if(back)back.onclick=async e=>{

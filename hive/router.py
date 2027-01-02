@@ -32,6 +32,13 @@ def normalize(row):
     return result
 
 
+def compact_row(raw):
+    check(isinstance(raw, dict) and "flags" in raw, "Unvollständiges Repeaterprofil.")
+    row = normalize(dict(raw, friendly_name=raw.get("name", ""), static_dhcp=""))
+    row["compact"] = True
+    return row
+
+
 class Router:
     def __init__(self, client):
         self.client = client
@@ -52,15 +59,22 @@ class Router:
             int(info.findtext("BlockTime", "0")) == 0,
             "Anmeldesperre aktiv. Bitte warten.",
         )
-        v, n, a, m, b = info.findtext("Challenge", "").split("$")
-        check(
-            v == "2" and 0 < int(n) <= 2000000 and 0 < int(m) <= 2000000,
-            "Unbekannte Anmeldeversion.",
-        )
-        key = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(a), int(n))
-        answer = (
-            b + "$" + hashlib.pbkdf2_hmac("sha256", key, bytes.fromhex(b), int(m)).hex()
-        )
+        challenge = info.findtext("Challenge", "")
+        if challenge.startswith("2$"):
+            v, n, a, m, b = challenge.split("$")
+            check(
+                v == "2" and 0 < int(n) <= 2000000 and 0 < int(m) <= 2000000,
+                "Unbekannte Anmeldeversion.",
+            )
+            key = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(a), int(n))
+            answer = (
+                b + "$" + hashlib.pbkdf2_hmac("sha256", key, bytes.fromhex(b), int(m)).hex()
+            )
+        else:
+            # FRITZ!OS before 7.24, only for a legacy challenge. No second login.
+            check(re.fullmatch(r"[a-fA-F0-9]{8}", challenge), "Unbekannte Anmeldeversion.")
+            plain = challenge + "-" + "".join(ch if ord(ch) <= 255 else "." for ch in password)
+            answer = challenge + "-" + hashlib.md5(plain.encode("utf-16le")).hexdigest()
         result = ET.fromstring(
             self.request(
                 "POST", path, data=dict(username=user, response=answer)
@@ -73,29 +87,29 @@ class Router:
         )
         self.sid = sid
 
+    def _inventory(self, models):
+        for extra in ([",modelname", ""] if models else [""]):
+            try:
+                raw = self._devices(fields + ",flags" + extra)
+                rows = [normalize(r) for r in raw]
+                if rows and all(r["static_dhcp"] in ("0", "1") for r in rows):
+                    return rows, {r["UID"]:r["modelname"] for r in raw if extra and r.get("modelname")}
+            except (Stop, ValueError, KeyError, TypeError):
+                pass
+        # Standalone repeaters expose a smaller landevice schema.
+        raw = self._devices("UID,ip,mac,maclist,name,active,flags,modelname")
+        return [compact_row(r) for r in raw], {r["UID"]:r["modelname"] for r in raw if r.get("modelname")}
+
     def display_rows(self):
-        # Keep optional metadata separate from the exact profile used to validate writes.
-        try:
-            raw = self._devices(",modelname")
-            rows = [normalize(r) for r in raw]
-            if rows:
-                return rows, {r["UID"]: r["modelname"] for r in raw if r.get("modelname")}
-        except (Stop, ValueError, KeyError, TypeError):
-            pass
-        return self.rows(), {}
+        return self._inventory(True)
 
     def rows(self):
-        return [normalize(r) for r in self._devices()]
+        return self._inventory(False)[0]
 
-    def _devices(self, extra=""):
-        data = self.request(
-            "GET",
-            "/query.lua",
-            params={
-                "sid": self.sid,
-                "devices": f"landevice:settings/landevice/list({fields},flags{extra})",
-            },
-        ).json()
+    def _devices(self, columns):
+        data = self.request("GET", "/query.lua", params={
+            "sid": self.sid, "devices": f"landevice:settings/landevice/list({columns})"
+        }).json()
         return data["devices"]
 
     def create_reservation(self, body):

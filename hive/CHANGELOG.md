@@ -1,3 +1,12 @@
+## 0.14.0
+
+- Repeater mit reduziertem Geräteprofil und älterer Anmeldung einbinden, soweit die Firmware die nötigen Daten liefert.
+- „Mesh bereinigen“ für eine inaktive MAC mit Vorschau je Box, erneuter Prüfung und Mesh-Master zuletzt.
+
+- Nach dem Löschen prüft die App die Profil-ID je Box. Weitere Kontrollen nach 15 und 60 Sekunden bei geöffneter Ansicht.
+- „Wieder erkannt“ kennzeichnet erneut gemeldete MAC-Adressen. Die Geräteprüfung zeigt Profil-IDs und WLAN-Verweise.
+- Keine automatische Wiederholung der Löschung.
+
 ## 0.13.4
 
 - In der Netzwerkliste stehen IP und MAC nebeneinander, getrennt durch „•“. Fehlt eine Adresse, entfällt der Trenner.

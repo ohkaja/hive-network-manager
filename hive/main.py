@@ -1,5 +1,6 @@
 import contextlib
 import backups
+import cleanup
 from topology import fritz_models, views, repeater_identity
 import ipaddress
 import json
@@ -15,7 +16,7 @@ from fastapi.responses import FileResponse, JSONResponse
 
 from roles import detect, lookup, resolve
 from concurrent.futures import ThreadPoolExecutor
-from router import Stop, check, connect, normalize
+from router import Stop, check, connect, normalize, compact_row
 
 app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
 ha = os.getenv("INGRESS") == "1"
@@ -227,6 +228,7 @@ def status(focus=None, report=lambda i: None, loaded=None):
                         rows, models = display_inventory(c, b)
                     roles = detect(b, keys[h])
                 item.update(b, rows=rows, profile_models=models, **roles)
+                item["compact"] = any(r.get("compact") for r in rows)
             except Exception as e:
                 item["error"] = (
                     str(e)
@@ -245,6 +247,7 @@ def status(focus=None, report=lambda i: None, loaded=None):
         save()
     report(7)
     resolve(items)
+    mark_returns(items)
     global snapshot
     result = dict(boxes=items, demo=demo, models=fritz_models(items), maps=views(items), assistant=ha,
                   settings=settings, sync=last_sync(),
@@ -262,8 +265,8 @@ def status(focus=None, report=lambda i: None, loaded=None):
 
 def details(c, row):
     d = c.rest(row["UID"])
-    check(normalize(d) == row, "Liste und Detaildaten weichen ab. Neu laden.")
-    groups = d["iplist"] or []
+    check((compact_row(d) if row.get("compact") else normalize(d)) == row, "Liste und Detaildaten weichen ab. Neu laden.")
+    groups = (d.get("iplist") if row.get("compact") else d["iplist"]) or []
     check(isinstance(groups, list), "Unbekannte IP-Liste.")
     ips = sorted(
         {x["ip"] for g in groups for x in g["entry"] if x["addrtype"] == "IPv4"}
@@ -370,6 +373,7 @@ def inspect_target(c, b, req, target, rows=None):
         "Gerät wurde geändert. Bitte neu laden.",
     )
     row = matches[0]
+    check(not row.get("compact"), "Reduziertes Repeaterprofil. Für inaktive Geräte Mesh-Bereinigung verwenden.")
     mac = row["mac"].upper()
     deleting = req["op"] == "delete"
     d, ips = details(c, row)
@@ -514,6 +518,46 @@ def inspect_target(c, b, req, target, rows=None):
     )
 
 
+# Access under the same lock as status and apply. Never persist diagnostic history.
+deletions = {}
+
+
+def verify_delete(c, b, p):
+    old = p["before"]
+    try:
+        current = inventory(c, b)
+    except Exception:
+        raise Stop("Löschung gesendet, Rücklesen fehlgeschlagen. Geräteliste aktualisieren.") from None
+    check(all(r["UID"] != old["UID"] for r in current),
+          "Löschung nicht bestätigt. Alte Profil-ID noch vorhanden · " + old["UID"])
+    key = (b["host"], b["mac"], old["mac"].upper())
+    deletions.pop(key, None)
+    deletions[key] = dict(uid=old["UID"], wlan=p["links"].get("wlan_UIDs"),
+                          at=int(time.time()*1000), expires=time.monotonic()+86400)
+    if len(deletions)>256:
+        del deletions[next(iter(deletions))]
+    return "Profil entfernt · " + old["UID"]
+
+
+def mark_returns(items):
+    now = time.monotonic()
+    for key, event in list(deletions.items()):
+        if event["expires"] <= now:
+            del deletions[key]
+    for b in items:
+        if b.get("locked") or b.get("error"):
+            continue
+        found = {}
+        for r in b["rows"]:
+            for addr in sorted(macs(r)):
+                event = deletions.get((b["host"], b["mac"], addr))
+                if event:
+                    found.setdefault(r["UID"], []).append(dict(
+                        uid=event["uid"], wlan=event["wlan"], at=event["at"],
+                        mac=addr, alias=addr != r["mac"].upper()))
+        b["returns"] = found
+
+
 def remove_reserved(jobs, request_for):
     """Release verified leases first. Keep reserved profiles until last."""
     messages, attempts, removed = [], [], set()
@@ -550,9 +594,9 @@ def remove_reserved(jobs, request_for):
         for c, b, t, p in sorted(prepared, key=lambda j: j[1]["host"] in released):
             check(inspect_target(c, b, request_for(t), t) == p, "Profil geändert.")
             c.rest(t["uid"], "DELETE")
-            check(all(r["UID"] != t["uid"] for r in inventory(c, b)), "Löschung nicht bestätigt.")
+            msg = verify_delete(c, b, p)
             removed.add(b["host"])
-            messages.append(b["host"] + " · Profil entfernt")
+            messages.append(b["host"] + " · " + msg)
     except Exception as exc:
         messages.append(b["host"] + " · " + (str(exc) if isinstance(exc, Stop) else "Status unklar.")
                         + " Weitere Löschungen gestoppt.")
@@ -577,6 +621,11 @@ def remove_reserved(jobs, request_for):
             except Exception:
                 messages.append(prefix + "Wiederherstellung nicht bestätigt. Profil und IP manuell prüfen.")
     return dict(ok=len(removed)==len(jobs), completed=len(removed), total=len(jobs), messages=messages)
+
+
+def mesh_cleanup(req, expect=None):
+    import sys
+    return cleanup.run(sys.modules[__name__], req, expect)
 
 
 def change(req, expect=None):
@@ -661,7 +710,7 @@ def change(req, expect=None):
                     c.create_reservation(p["body"])
                 else:
                     c.rest(t["uid"], p["method"], p["body"] or None)
-                msg = "HTTP 200 · Löschung angenommen"
+                msg = verify_delete(c, b, p) if p["method"] == "DELETE" else ""
                 if req["op"] == "reserve" and not p["before"]["ip"]:
                     confirm_reservation(c, b, p)
                     msg = "MAC, IPv4 und Reservierung bestätigt"
@@ -823,10 +872,13 @@ def dispatch(q, report=lambda i: None):
     if action == "status":
         return status()
     if action == "preview":
-        preview = change(q)
+        if q.get("op") == "cleanup":
+            preview = mesh_cleanup(q)
+        else:
+            preview = change(q)
         token = secrets.token_urlsafe(24)
         plans[token] = (now + 90, q, preview)
-        times = {p["box"]: archive().current(boxes[p["box"]]) for p in preview} if ha else {}
+        times = {p["box"]: archive().current(boxes[p["box"]]) for p in preview if p.get("method")!="SKIP"} if ha else {}
         return dict(token=token, preview=preview, backups=times)
     if action == "apply":
         item = plans.pop(q["token"], None)
@@ -836,8 +888,12 @@ def dispatch(q, report=lambda i: None):
         if ha:
             store = archive()
             for p in item[2]:
+                if p.get("method") == "SKIP":
+                    continue
                 check(store.current(boxes[p["box"]]) or (isinstance(q.get("waived"), list) and p["box"] in q["waived"]),
                       "Keine aktuelle Sicherung für " + p["box"] + ". Vorschau erneuern.")
+        if item[1].get("op") == "cleanup":
+            return mesh_cleanup(item[1], item[2])
         return change(item[1], item[2])
     h = str(ip(q["host"]))
     if action not in ("remove", "lock", "forget"):
@@ -859,6 +915,7 @@ def dispatch(q, report=lambda i: None):
                 ipv4=ips,
                 neighbor=d.get("neighbour_name"),
                 mesh=d.get("mesh_UIDs"),
+                wlan=d.get("wlan_UIDs"),
                 manual=d.get("manu_name"),
                 repeater=repeater(r, d),
                 nexus=d.get("nexuspeer_UID"),
@@ -869,7 +926,7 @@ def dispatch(q, report=lambda i: None):
     plans.clear()
     if action == "add":
         b = dict(boxes.get(h, {}), host=h, user=q["user"].strip())
-        check(b["user"] and q["password"], "Zugangsdaten fehlen.")
+        check(q["password"], "Kennwort fehlt.")
         report(1)
         with connect(b, q["password"]) as c:
             report(2)
@@ -899,6 +956,9 @@ def dispatch(q, report=lambda i: None):
             boxes[h]["backup_auto"] = False
         if action == "remove":
             boxes.pop(h, None)
+            for k in list(deletions):
+                if k[0] == h:
+                    del deletions[k]
         save()
     else:
         raise Stop("Unbekannte Aktion.")

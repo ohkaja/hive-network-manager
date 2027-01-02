@@ -2,9 +2,23 @@
 
 HIF!E Manager verwaltet eine oder mehrere FRITZ!Boxen im selben Heimnetz über Home Assistant. Die App vergleicht Gerätenamen, zeigt Mesh-Verbindungen und verwaltet DHCP-Reservierungen. Mesh-Master, DHCP-Server und DNS-Dienst können auf unterschiedlichen Boxen laufen.
 
-**Beta · Stand 0.13.4** · [Releases](https://github.com/ohkaja/hive-network-manager/releases) · [Änderungsverlauf](hive/CHANGELOG.md) · [Technische Anleitung](hive/DOCS.md)
+**Beta · Stand 0.14.0** · [Releases](https://github.com/ohkaja/hive-network-manager/releases) · [Änderungsverlauf](hive/CHANGELOG.md) · [Technische Anleitung](hive/DOCS.md)
 
 Die App ist auf FRITZ!OS 8.55 mit V2-Anmeldung ausgelegt. Sie nutzt TR-064 sowie interne, versionsabhängige Schnittstellen von FRITZ!OS (`query.lua` und REST).
+
+## Inaktive Profile im Mesh bereinigen
+
+Unter **Boxen → + Box / Repeater** jeden Repeater einzeln hinzufügen. Wenn eine IP-Freigabeliste eingerichtet ist, zuerst die Adressen ergänzen. Für ältere Geräte unterstützt die App auch die ältere Anmeldeabfrage. Bei reiner Kennwortanmeldung bleibt der Benutzername leer. Der Funktionsumfang hängt von den Schnittstellen der Firmware ab.
+
+Unter **Netzwerk → Inaktiv → Gerät → Mesh bereinigen** die Vorschau pro MAC prüfen. Alle eingerichteten Boxen müssen erreichbar und genau ein Mesh-Master erkennbar sein. Nur eingebundene Geräte werden abgefragt. Die App bearbeitet WLAN-Profile zuerst und den Master zuletzt. Sie entfernt ausschließlich freigegebene Geräteprofile. Bei reduzierten Repeaterdaten verlangt sie eine eindeutige WLAN-Zuordnung. Ausgelassene Profile bleiben bestehen und können wieder gemeldet werden.
+
+Die App prüft die Zuordnung vor jedem Löschen erneut. Bei einem Abbruch bleiben bereits ausgeführte Löschungen bestehen. Diese Funktion ersetzt keine Sicherung.
+
+## Löschkontrolle
+
+Nach jedem Löschen prüft die App auf der jeweiligen Box, ob die bisherige Profil-ID verschwunden ist. Bei unveränderter ID oder fehlender Bestätigung stoppt sie weitere Löschungen. Bleibt die Ansicht offen, folgen nach etwa 15 und 60 Sekunden weitere Leseabfragen. Ein erneuter Fund löst keine weitere Löschung aus.
+
+Die App merkt sich bestätigte Löschungen bis zu 24 Stunden im Arbeitsspeicher (höchstens 256 Einträge, bis zum Neustart). Bei jeder Live-Aktualisierung prüft sie pro Box die Haupt-MAC und MAC-Listen. **Wieder erkannt** kennzeichnet aktuelle Treffer. **Prüfen** zeigt alte und aktuelle Profil-ID sowie WLAN- und Mesh-Verweise. Ein WLAN-Verweis allein belegt weder eine aktive Verbindung noch die Ursache einer erneuten Erkennung. Die App löscht keine separaten WLAN-Profile.
 
 ## Oberfläche
 

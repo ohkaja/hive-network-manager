@@ -33,6 +33,10 @@ def short(raw):
         out.append(
             dict(
                 id=uid,
+                wlan_sources=sorted({key(p["source"].get("value")) for p in n.get("node_interfaces") or []
+                                     if isinstance(p, dict) and p.get("type") == "WLAN"
+                                     and isinstance(p.get("source"), dict)
+                                     and p["source"].get("type") == "NEXUS TYPE"} - {""}),
                 mac=key(n.get("device_mac_address")),
                 interfaces=sorted({key(p.get("mac_address")) for p in n.get("node_interfaces") or []
                                    if isinstance(p, dict)} - {""}),
@@ -418,6 +422,11 @@ def fritz_models(items):
 
 def views(items):
     mac_findings(items)
+    for box in items:
+        nodes = box.get("_graph", {}).get("nodes", [])
+        names = {n["mac"]:n["name"] for n in nodes if n.get("mac") and n.get("name") and n.get("role")}
+        box["wlan_sources"] = {n["mac"]: [names.get(m, m) for m in n["wlan_sources"]]
+                               for n in nodes if n.get("mac") and n.get("wlan_sources")}
     result = {
         k: forest(items, k or None)
         for k in [""] + [b["host"] for b in items if not b["locked"]]

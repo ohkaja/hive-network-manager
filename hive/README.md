@@ -1,8 +1,16 @@
-# HIF!E Manager 0.13.4 · Beta
+# HIF!E Manager 0.14.0 · Beta
 
 Lokale Weboberfläche für eine oder mehrere FRITZ!Boxen im gleichen Heimnetz. Die App startet ohne vorkonfigurierte Zugangsdaten. Der automatische Namensabgleich erfordert eine separat eingerichtete HA-Automation.
 
 Für FRITZ!Box-Sicherungen unter Home Assistant siehe [Einrichtung und Aufbewahrung](DOCS.md).
+
+## Inaktive Profile im Mesh bereinigen
+
+Unter **Boxen → + Box / Repeater** jeden Repeater einzeln hinzufügen. Wenn eine IP-Freigabeliste eingerichtet ist, zuerst die Adressen ergänzen. Für ältere Geräte unterstützt die App auch die ältere Anmeldeabfrage. Bei reiner Kennwortanmeldung bleibt der Benutzername leer. Der Funktionsumfang hängt von den Schnittstellen der Firmware ab.
+
+Unter **Netzwerk → Inaktiv → Gerät → Mesh bereinigen** die Vorschau pro MAC prüfen. Alle eingerichteten Boxen müssen erreichbar und genau ein Mesh-Master erkennbar sein. Nur eingebundene Geräte werden abgefragt. Die App bearbeitet WLAN-Profile zuerst und den Master zuletzt. Sie entfernt ausschließlich freigegebene Geräteprofile. Bei reduzierten Repeaterdaten verlangt sie eine eindeutige WLAN-Zuordnung. Ausgelassene Profile bleiben bestehen und können wieder gemeldet werden.
+
+Die App prüft die Zuordnung vor jedem Löschen erneut. Bei einem Abbruch bleiben bereits ausgeführte Löschungen bestehen. Diese Funktion ersetzt keine Sicherung.
 
 ## Windows
 
