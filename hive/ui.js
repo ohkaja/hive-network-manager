@@ -305,6 +305,9 @@ function load(data) {
     for (let g of groups) {
         if(g.some(x=>boxes[x.b].repeater_groups?.[x.UID]))
             g.sort((x,y)=>Number(boxes[y.b].mesh==='Mesh-Master')-Number(boxes[x.b].mesh==='Mesh-Master'))
+        const models=new Map()
+        for(const x of g)for(const model of data.models?.[macKey(x.mac)]||[])models.set(model.toLowerCase(),model)
+        for(const x of g)x.displayModel=models.size===1?models.values().next().value:''
         let r = g[0]
         if (new Set(g.map(x => name(x).toLowerCase())).size > 1) issues.push([r, 'Abweichende Namen', 'Namen vergleichen und Zielboxen auswählen.', 'diff'])
         if (new Set(g.map(x => x.ip).filter(Boolean)).size > 1) issues.push([r, 'Verschiedene IP-Adressen', 'Gerätedetails und DHCP-Zuordnung vergleichen.', 'ip'])
@@ -560,13 +563,18 @@ function render() {
 }
 
 function list() {
-    const ok = r => [r.vpn?'VPN':'',r.name, r.friendly_name, r.ip, r.mac, r.maclist, boxes[r.b].name].join(' ').toLowerCase().includes(term.trim().toLowerCase())
+    const ok = r => [r.vpn?'VPN':'',r.displayModel,r.name, r.friendly_name, r.ip, r.mac, r.maclist, boxes[r.b].name].join(' ').toLowerCase().includes(term.trim().toLowerCase())
     let head = [],
         body = []
     const info = r => '<b>' + esc(r.ip || 'Ohne IP') + '</b><small class="mono">' + esc(r.mac) + '</small>'
-    const deviceLabel=(x,lease,vpn=x.vpn)=>lease||vpn
-        ? '<span class="deviceLabel"><span>'+esc(name(x))+'</span>'+(vpn?pill('VPN','vpnProfile'):'')+(lease?btn('dhcp','DHCP',x.i,'pill lease'):'')+'</span>'
-        : esc(name(x))
+    function deviceLabel(x,lease,vpn=x.vpn){
+        const label=name(x)
+        const model=x.displayModel
+        const title=esc(label)+(model&&!label.toLowerCase().includes(model.toLowerCase())
+            ? ' <small class="deviceModel">('+esc(model)+')</small>' : '')
+        if(!lease&&!vpn)return title
+        return '<span class="deviceLabel"><span>'+title+'</span>'+(vpn?pill('VPN','vpnProfile'):'')+(lease?btn('dhcp','DHCP',x.i,'pill lease'):'')+'</span>'
+    }
     function addRow(r,on,act,cells,trash=false,lease=false,vpn=false){
         const label=on?'Aktiv':'Inaktiv'
         const status='<span class="dot" role="img" aria-label="'+label+'" title="'+label+'"></span>'

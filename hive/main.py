@@ -1,6 +1,6 @@
 import contextlib
 import backups
-from topology import views, repeater_identity
+from topology import fritz_models, views, repeater_identity
 import ipaddress
 import json
 import os
@@ -145,8 +145,14 @@ def macs(row):
     }
 
 
-def inventory(c, b):
-    rows = c.rows()
+def display_inventory(c, b):
+    rows, models = c.display_rows() if hasattr(c, "display_rows") else (c.rows(), {})
+    return inventory(c, b, rows), models
+
+
+def inventory(c, b, rows=None):
+    if rows is None:
+        rows = c.rows()
     own = [x for x in rows if x["ip"] == b["host"]]
     check(
         len(own) == 1 and goodmac(own[0]["mac"]),
@@ -214,13 +220,13 @@ def status(focus=None, report=lambda i: None, loaded=None):
         if h in keys:
             try:
                 if h == focus:
-                    rows = loaded
+                    rows, models = loaded
                     roles = detect(b, keys[h], report)
                 else:
                     with connect(b, keys[h]) as c:
-                        rows = inventory(c, b)
+                        rows, models = display_inventory(c, b)
                     roles = detect(b, keys[h])
-                item.update(b, rows=rows, **roles)
+                item.update(b, rows=rows, profile_models=models, **roles)
             except Exception as e:
                 item["error"] = (
                     str(e)
@@ -240,7 +246,7 @@ def status(focus=None, report=lambda i: None, loaded=None):
     report(7)
     resolve(items)
     global snapshot
-    result = dict(boxes=items, demo=demo, maps=views(items), assistant=ha,
+    result = dict(boxes=items, demo=demo, models=fritz_models(items), maps=views(items), assistant=ha,
                   settings=settings, sync=last_sync(),
                   captured=int(time.time() * 1000))
     if ha:
@@ -867,7 +873,7 @@ def dispatch(q, report=lambda i: None):
         report(1)
         with connect(b, q["password"]) as c:
             report(2)
-            loaded = inventory(c, b)
+            loaded = display_inventory(c, b)
         check(
             not any(x != h and v["mac"] == b["mac"] for x, v in boxes.items()),
             "Box bereits vorhanden.",

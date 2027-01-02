@@ -1,3 +1,8 @@
+## 0.13.3
+
+- Die Netzwerkliste zeigt das FRITZ!-Modell klein und grau hinter dem Namen und berücksichtigt es bei der Suche.
+- Die Anzeige nutzt die Angaben aller verbundenen Boxen. Bei fehlenden oder widersprüchlichen Modellen bleibt der Zusatz aus.
+
 ## 0.13.2
 
 - „Probleme gefunden“ öffnet direkt die betroffenen Geräte im Netzwerk. „Alle“ hebt den Filter auf.

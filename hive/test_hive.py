@@ -22,6 +22,28 @@ class Cases(unittest.TestCase):
         return main.dispatch(dict(action="preview", op="reserve", mac=mac, value=addr,
                                   targets=[dict(box=self.a["host"], uid="", row=None)]))
 
+    def test_model_sources(self):
+        from topology import fritz_models, short
+        addr = "02:01:02:03:04:05"
+        graph = short([dict(uid="node", device_model="FRITZ!Repeater 2400",
+                            device_mac_address=addr, node_interfaces=[dict(mac_address="02:01:02:03:04:06")])])
+        peer = dict(rows=[dict(mac=addr, UID="one")], profile_models={"one":"FRITZ!Box 7590"})
+        result = fritz_models([dict(_graph=graph), peer])
+        self.assertEqual(len(result["020102030405"]), 2)
+        self.assertEqual(result["020102030406"], ["FRITZ!Repeater 2400"])
+        self.assertFalse(fritz_models([dict(mac=addr, model="Switch"), dict(peer, locked=True)]))
+
+    def test_display_inventory_optional_model(self):
+        from router import Router
+        r = Router(None)
+        row = dict(self.a["rows"][0], modelname="FRITZ!Box 7590")
+        with patch.object(r, "_devices", return_value=[row]):
+            rows, models = r.display_rows()
+            self.assertEqual(rows, r.rows())
+            self.assertEqual(models, {row["UID"]:row["modelname"]})
+        with patch.object(r, "_devices", side_effect=[Stop("unsupported"), [row]]):
+            self.assertEqual(r.display_rows(), (rows, {}))
+
     def test_create_http_contract(self):
         import httpx, json
         from router import Router

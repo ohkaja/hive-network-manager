@@ -73,16 +73,30 @@ class Router:
         )
         self.sid = sid
 
+    def display_rows(self):
+        # Keep optional metadata separate from the exact profile used to validate writes.
+        try:
+            raw = self._devices(",modelname")
+            rows = [normalize(r) for r in raw]
+            if rows:
+                return rows, {r["UID"]: r["modelname"] for r in raw if r.get("modelname")}
+        except (Stop, ValueError, KeyError, TypeError):
+            pass
+        return self.rows(), {}
+
     def rows(self):
+        return [normalize(r) for r in self._devices()]
+
+    def _devices(self, extra=""):
         data = self.request(
             "GET",
             "/query.lua",
             params={
                 "sid": self.sid,
-                "devices": f"landevice:settings/landevice/list({fields},flags)",
+                "devices": f"landevice:settings/landevice/list({fields},flags{extra})",
             },
         ).json()
-        return [normalize(r) for r in data["devices"]]
+        return data["devices"]
 
     def create_reservation(self, body):
         # Only the collection can create a profile. Never retry a write on timeout.

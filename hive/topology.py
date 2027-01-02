@@ -395,6 +395,27 @@ def mac_findings(items):
                  f"{shared_text} bei {label(i)} und {label(j)}. Profile vor Änderungen vergleichen.", "mac")
 
 
+def fritz_models(items):
+    candidates = defaultdict(dict)
+
+    def add(address, model):
+        address = key(address)
+        model = " ".join(str(model or "").split())
+        if address and re.match(r"^FRITZ!?(?:Box|Repeater|WLAN|Powerline|Smart|DECT|Fon|Mesh)\b.*\d", model, re.I):
+            candidates[address][model.casefold()] = model
+
+    for b in items:
+        if b.get("locked") or b.get("error"):
+            continue
+        add(b.get("mac"), b.get("model"))
+        for r in b.get("rows", []):
+            add(r["mac"], b.get("profile_models", {}).get(r["UID"]))
+        for n in b.get("_graph", {}).get("nodes", []):
+            for address in [n["mac"], *n.get("interfaces", [])]:
+                add(address, n.get("model"))
+    return {addr: list(values.values()) for addr, values in candidates.items()}
+
+
 def views(items):
     mac_findings(items)
     result = {
