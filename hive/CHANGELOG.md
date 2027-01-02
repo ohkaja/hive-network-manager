@@ -1,3 +1,8 @@
+## 0.14.1
+
+- IP-Clients und Bridges werden auch bei gesetzter DHCP-Option nicht als DHCP-Server angeboten. Die Mesh-Rolle bleibt unabhängig.
+- Die Boxdetails zeigen die Betriebsart. Vor Änderungen an Reservierungen wird sie erneut geprüft.
+
 ## 0.14.0
 
 - Repeater mit reduziertem Geräteprofil und älterer Anmeldung einbinden, soweit die Firmware die nötigen Daten liefert.

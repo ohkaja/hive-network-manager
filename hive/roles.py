@@ -50,7 +50,44 @@ def soap(c, services, service, action):
     return {n.tag.split("}")[-1]: n.text or "" for n in root.iter()}
 
 
-def detect(box, password, report=lambda i: None):
+def operating_mode(session):
+    """Read both ctlmgr namespaces. Mesh membership is independent of routing."""
+    if not getattr(session, "sid", None):
+        return "Unbekannt"
+    params = {"sid": session.sid}
+    for namespace in ("status", "settings"):
+        for field in ("opmode", "dsldmode"):
+            params[namespace + field] = f"connections:{namespace}/{field}"
+    params["boxmode"] = "box:settings/opmode"
+    try:
+        values = session.request("GET", "/query.lua", params=params).json()
+        modes = {str(values.get(k, "")).lower().strip() for k in params if k != "sid"}
+    except (httpx.HTTPError, Stop, ValueError, AttributeError, TypeError):
+        return "Unbekannt"
+    if not any(m.startswith(("dsldmode_", "opmode_")) for m in modes):
+        return "Unbekannt"
+    if any("ipclient" in m for m in modes):
+        return "IP-Client"
+    if "dsldmode_bridge" in modes:
+        return "Bridge"
+    if "dsldmode_router" in modes or "opmode_pppoe" in modes:
+        return "Router"
+    return "Unbekannt"
+
+
+def qualify_dhcp(result, mode):
+    result["operating_mode"] = mode
+    if mode in ("IP-Client", "Bridge"):
+        result["dhcp"] = False
+    elif result["dhcp"] and mode != "Router":
+        result["dhcp"] = None
+        result["warnings"].append("DHCP konfiguriert, Routerbetrieb nicht bestätigt.")
+    if result["dhcp"] is not True:
+        result.update(pool="", reserved=[])
+    return result
+
+
+def detect(box, password, report=lambda i: None, *, mode="Unbekannt"):
     from topology import short
 
     report(3)
@@ -150,7 +187,7 @@ def detect(box, password, report=lambda i: None):
         result["warnings"].append(
             "TR-064 nicht erreichbar. Zugriff für Anwendungen prüfen."
         )
-    return result
+    return qualify_dhcp(result, mode)
 
 
 def mac(value):

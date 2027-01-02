@@ -70,7 +70,7 @@ for i in [1, 2]:
         )
 
 
-def detect(b, p, report=lambda i: None):
+def detect(b, p, report=lambda i: None, *, mode=None):
     d = b["host"].endswith(".1")
     return dict(
         _graph=graph(b),
@@ -79,6 +79,7 @@ def detect(b, p, report=lambda i: None):
         mesh="Mesh-Mitglied" if d else "Mesh-Master",
         dns=[b["host"]] if d else [],
         dhcp=d,
+        operating_mode="Router" if d else "IP-Client",
         mask="255.255.255.0",
         servers="192.168.10.1",
         warnings=[],

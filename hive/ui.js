@@ -330,7 +330,7 @@ function badges(b) {
     const master=b.mesh==='Mesh-Master'
     const role=b.mesh==='Mesh-Mitglied'?'Mesh-Client':b.mesh==='Unbekannt'?'Mesh unklar':b.mesh
     return pill(role,master?'master':role==='Mesh-Client'?'client':'amber') +
-        (b.dhcp===true?pill('DHCP','dhcpRole'):b.dhcp===null?pill('DHCP unklar','amber'):pill('DHCP aus')) +
+        (b.dhcp===true?pill('DHCP','dhcpRole'):b.dhcp===null?pill('DHCP unklar','amber'):pill(b.operating_mode==='IP-Client'?'IP-Client':'DHCP aus')) +
         (b.dns?.length?'<span title="DNS-Anfrage an diese Box beantwortet">'+pill('DNS','dnsRole')+'</span>':pill('DNS unbestätigt'))
 }
 
@@ -493,7 +493,7 @@ function boxCard(b,i){
 }
 function showBoxInfo(b){
     const online=!b.locked&&!b.error
-    const info=online?facts([['Geräteprofile',String(b.rows.length)],['Reservierungen',String(b.rows.filter(reserved).length)],
+    const info=online?facts([['Betriebsart',b.operating_mode||'Unbekannt'],['Geräteprofile',String(b.rows.length)],['Reservierungen',String(b.rows.filter(reserved).length)],
         ...(b.dhcp&&b.pool?[['DHCP-Bereich',b.pool]]:[]),['DNS laut TR-064',b.servers||'Unbekannt'],['Mesh-Erkennung',b.mesh_source]]):''
     modal('Boxdetails · '+(b.name||b.host),facts([['IP-Adresse',b.host],['MAC',b.mac],['Modell',b.model],['FRITZ!OS',b.firmware]])+info+
         (demo?'':'<small>'+(b.remembered?'Zugang gespeichert'+(b.paused?' · pausiert':b.shared?' · auch für Automationen':''):'Zugang nicht gespeichert')+'</small>')+

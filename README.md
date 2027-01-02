@@ -2,9 +2,13 @@
 
 HIF!E Manager verwaltet eine oder mehrere FRITZ!Boxen im selben Heimnetz über Home Assistant. Die App vergleicht Gerätenamen, zeigt Mesh-Verbindungen und verwaltet DHCP-Reservierungen. Mesh-Master, DHCP-Server und DNS-Dienst können auf unterschiedlichen Boxen laufen.
 
-**Beta · Stand 0.14.0** · [Releases](https://github.com/ohkaja/hive-network-manager/releases) · [Änderungsverlauf](hive/CHANGELOG.md) · [Technische Anleitung](hive/DOCS.md)
+**Beta · Stand 0.14.1** · [Releases](https://github.com/ohkaja/hive-network-manager/releases) · [Änderungsverlauf](hive/CHANGELOG.md) · [Technische Anleitung](hive/DOCS.md)
 
 Die App ist auf FRITZ!OS 8.55 mit V2-Anmeldung ausgelegt. Sie nutzt TR-064 sowie interne, versionsabhängige Schnittstellen von FRITZ!OS (`query.lua` und REST).
+
+## DHCP-Erkennung
+
+Die App berücksichtigt den Betriebsmodus zusätzlich zur DHCP-Einstellung aus TR-064. Auch ein Mesh-Mitglied kann als Router DHCP bereitstellen. IP-Clients und Bridges stehen für Reservierungen nicht zur Auswahl. Bei aktivierter DHCP-Einstellung und unbekannter Betriebsart bleibt die Rolle unklar und die App sperrt DHCP-Änderungen. Die Boxdetails zeigen die erkannte Betriebsart.
 
 ## Inaktive Profile im Mesh bereinigen
 

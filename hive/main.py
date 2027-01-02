@@ -14,7 +14,7 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 
-from roles import detect, lookup, resolve
+from roles import detect, lookup, resolve, operating_mode
 from concurrent.futures import ThreadPoolExecutor
 from router import Stop, check, connect, normalize, compact_row
 
@@ -221,12 +221,13 @@ def status(focus=None, report=lambda i: None, loaded=None):
         if h in keys:
             try:
                 if h == focus:
-                    rows, models = loaded
-                    roles = detect(b, keys[h], report)
+                    rows, models, mode = loaded
+                    roles = detect(b, keys[h], report, mode=mode)
                 else:
                     with connect(b, keys[h]) as c:
                         rows, models = display_inventory(c, b)
-                    roles = detect(b, keys[h])
+                        mode = operating_mode(c)
+                    roles = detect(b, keys[h], mode=mode)
                 item.update(b, rows=rows, profile_models=models, **roles)
                 item["compact"] = any(r.get("compact") for r in rows)
             except Exception as e:
@@ -360,7 +361,7 @@ def inspect_target(c, b, req, target, rows=None):
         check(goodmac(mac) and mac == mac.upper(), "Ungültige Geräte-MAC.")
         check(not any(mac == v["mac"].upper() for v in boxes.values()), "Verwaltete Box geschützt.")
         check(not any(mac in macs(x) for x in rows), "MAC bereits bekannt. Liste aktualisieren.")
-        roles = detect(b, keys[b["host"]])
+        roles = detect(b, keys[b["host"]], mode=operating_mode(c))
         check(roles["dhcp"] is True, "DHCP-Server nicht bestätigt.")
         before = dict(mac=mac, ip="", UID="", active="0")
         addr = str(reservation_ip(b, roles, rows, before, req["value"]))
@@ -432,7 +433,7 @@ def inspect_target(c, b, req, target, rows=None):
         )
         body = {"friendly_name": name}
     elif op in ("reserve", "release"):
-        roles = detect(b, keys[b["host"]])
+        roles = detect(b, keys[b["host"]], mode=operating_mode(c))
         check(roles["dhcp"] is True, "DHCP-Server nicht bestätigt.")
         check(
             not row.get("vpn") and row["static_dhcp"] in ("0", "1")
@@ -930,7 +931,7 @@ def dispatch(q, report=lambda i: None):
         report(1)
         with connect(b, q["password"]) as c:
             report(2)
-            loaded = display_inventory(c, b)
+            loaded = (*display_inventory(c, b), operating_mode(c))
         check(
             not any(x != h and v["mac"] == b["mac"] for x, v in boxes.items()),
             "Box bereits vorhanden.",
