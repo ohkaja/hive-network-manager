@@ -2,9 +2,17 @@
 
 HIF!E Manager verwaltet eine oder mehrere FRITZ!Boxen im selben Heimnetz über Home Assistant. Die App vergleicht Gerätenamen, zeigt Mesh-Verbindungen und verwaltet DHCP-Reservierungen. Mesh-Master, DHCP-Server und DNS-Dienst können auf unterschiedlichen Boxen laufen.
 
-**Beta · Stand 0.14.2** · [Releases](https://github.com/ohkaja/hive-network-manager/releases) · [Änderungsverlauf](hive/CHANGELOG.md) · [Technische Anleitung](hive/DOCS.md)
+**Beta · Stand 0.15.0** · [Releases](https://github.com/ohkaja/hive-network-manager/releases) · [Änderungsverlauf](hive/CHANGELOG.md) · [Technische Anleitung](hive/DOCS.md)
 
 Die App ist auf FRITZ!OS 8.55 mit V2-Anmeldung ausgelegt. Sie nutzt TR-064 sowie interne, versionsabhängige Schnittstellen von FRITZ!OS (`query.lua` und REST).
+
+## Geräte und lokale Repeaterprofile
+
+Die Netzwerkliste bevorzugt den Namen des Mesh-Masters und die IP des DHCP-Servers. Fehlt die IP in den maßgeblichen Profilen, zeigt sie eine eindeutige Mesh-IP. Eine verbundene WLAN-Strecke, ein verbundener Link laut Master oder ein aktives Hauptprofil zählen als Aktivität. Ein lokaler LAN-Eintrag auf einem Repeater reicht allein nicht aus.
+
+Reduzierte Profile und lokale Profile von Mesh-Mitgliedern im IP-Client- oder Bridge-Betrieb ohne bestätigten DHCP-Server dienen der Diagnose. VPN-Profile und Reservierungen bleiben berücksichtigt. Die Diagnoseprofile liefern keine Bearbeitungsziele für Namen und lösen keine Namens-, IP- oder MAC-Konflikte aus. **Prüfen** zeigt die lokalen Daten samt Mesh-IP und erkannten Verbindungen. **Nur Repeater** findet Geräte ohne Hauptprofil, auch wenn keine Verbindung bestätigt ist. Eine fehlende IP ist kein Löschgrund.
+
+Die Löschvorschau berücksichtigt weiterhin die Originalprofile aller verwalteten Boxen. Der automatische Namensabgleich folgt weiter der in Home Assistant konfigurierten Richtung.
 
 ## DHCP-Erkennung
 

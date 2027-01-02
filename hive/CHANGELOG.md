@@ -1,3 +1,10 @@
+## 0.15.0
+
+- Netzwerkliste und Mesh-Übersicht unterscheiden Hauptprofile und lokale Repeatermeldungen. Für den Namen hat der Mesh-Master Vorrang, für die IP der DHCP-Server.
+- Reine Diagnoseprofile erzeugen keine Namens-, IP- oder MAC-Konflikte. Der Filter „Nur Repeater“ hält Geräte ohne Hauptprofil auffindbar.
+- „Prüfen“ zeigt lokale IP, Mesh-IP und Verbindungen getrennt. Ein lokaler LAN-Eintrag am Repeater zählt allein nicht als aktive Verbindung.
+- Keine automatische Löschung. Die Schutzprüfungen lesen weiterhin die Originaldaten.
+
 ## 0.14.2
 
 - Papierkorb und Löschen im Dialog sind wieder verfügbar, wenn ein Gerät zusätzlich auf einem Repeater mit reduziertem Profil auftaucht.

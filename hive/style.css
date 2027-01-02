@@ -167,6 +167,7 @@ details[open]>summary{margin-bottom:12px}
 .loose{display:flex;gap:10px;flex-wrap:wrap}
 #tree h3{margin-top:16px}
 @media(max-width:950px){
+ .desktopOnly{display:none}
  main{max-width:680px;padding:18px 14px 48px}
  html{--nav-height:64px}
  nav{gap:0}

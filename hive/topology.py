@@ -110,6 +110,10 @@ def forest(boxes, only=None):
     ids = {}
     index = defaultdict(set)
     edges = defaultdict(list)
+    diagnostics = {(b["host"], uid) for b in sources
+                   for uid, obs in b.get("observations", {}).items() if obs["diagnostic"]}
+    preferred = set()
+    router_ips = set()
 
     def create(k, n):
         nodes[k] = dict(
@@ -174,12 +178,18 @@ def forest(boxes, only=None):
                     nodes[k]["flags"].append("MAC-Zuordnung unklar")
             x = nodes[k]
             label = r["friendly_name"] or r["name"]
-            if not x["profiles"] or not x["name"]:
-                x["name"] = label or x["name"]
-            if r["ip"] and (not x["ip"] or not x["profiles"]):
-                x["ip"] = r["ip"]
+            secondary = (box["host"], r["UID"]) in diagnostics
+            if not secondary:
+                if label and k not in preferred:
+                    x["name"] = label
+                    preferred.add(k)
+                if r["ip"] and (box.get("dhcp") or k not in router_ips):
+                    x["ip"] = r["ip"]
+                    router_ips.add(k)
+            elif not x["name"]:
+                x["name"] = label
             x["profiles"].append([box["host"], r["UID"], label, r["ip"]])
-            x["active"] |= r["active"] == "1"
+            x["active"] |= not secondary and r["active"] == "1"
     roots = []
     for box in boxes:
         hits = index[key(box["mac"])]
@@ -223,7 +233,7 @@ def forest(boxes, only=None):
                 nodes[k]["extra"].append(other)
     for x in nodes.values():
         for i, msg in [(2, "Namensabweichung"), (3, "IP-Abweichung")]:
-            if len({p[i].lower() for p in x["profiles"] if p[i]}) > 1:
+            if len({p[i].lower() for p in x["profiles"] if p[i] and (p[0], p[1]) not in diagnostics}) > 1:
                 x["flags"].append(msg)
         if x["role"] == "master" and "Master" not in x["badges"]:
             x["badges"].append("Master")
@@ -292,6 +302,8 @@ def mac_findings(items):
             for addr in members:
                 mesh[addr].add(members)
         for row in box["rows"]:
+            if box.get("observations", {}).get(row["UID"], {}).get("diagnostic"):
+                continue
             primary = key(row["mac"])
             listed = {key(v) for v in row["maclist"].split(",")} - {""}
             addresses = listed | ({primary} if primary else set())
@@ -420,7 +432,40 @@ def fritz_models(items):
     return {addr: list(values.values()) for addr, values in candidates.items()}
 
 
+def observations(items):
+    """Keep local observations separate from the exact records used for writes."""
+    for b in items:
+        b["observations"] = {}
+        if b.get("locked") or b.get("error"):
+            continue
+        graph = b.get("_graph", {})
+        nodes = {n["id"]: n for n in graph.get("nodes", [])}
+        connected = defaultdict(set)
+        for link in graph.get("links", []):
+            for a, other in (("a", "b"), ("b", "a")):
+                peer = nodes.get(link[other], {})
+                medium = link["kind"]
+                label = peer.get("name") or peer.get("model") or ""
+                if medium == "WLAN" or b.get("mesh") == "Mesh-Master":
+                    connected[link[a]].add(" · ".join(filter(None, (medium, link.get("band"), label))))
+        by_mac = defaultdict(list)
+        for n in nodes.values():
+            if n["mac"]:
+                by_mac[n["mac"]].append(n)
+        client = b.get("mesh") == "Mesh-Mitglied" and b.get("operating_mode") in ("IP-Client", "Bridge")
+        for r in b.get("rows", []):
+            hits = by_mac.get(key(r["mac"]), [])
+            node = hits[0] if len(hits) == 1 else {}
+            diagnostic = (r.get("compact") or (client and b.get("dhcp") is not True))
+            b["observations"][r["UID"]] = dict(
+                diagnostic=bool(diagnostic and not r.get("vpn") and r.get("static_dhcp") != "1"),
+                ip=node.get("ip", ""),
+                links=sorted(connected.get(node.get("id"), set())),
+            )
+
+
 def views(items):
+    observations(items)
     mac_findings(items)
     for box in items:
         nodes = box.get("_graph", {}).get("nodes", [])

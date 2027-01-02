@@ -67,10 +67,24 @@ function confirmBackup(){
 const protectedDevice=r=>/fritz!|(?:^|[- ])rpt[-_ ]?[0-9]+|repeater/i.test(r.name+' '+r.friendly_name)||boxes.some(b=>b.mac===r.mac.toUpperCase())
 const conflictKinds=['diff','ip','mac']
 const byName=new Intl.Collator('de',{numeric:true,sensitivity:'base'})
-const filters=['','on','off','problems','diff','ip','mac','dhcp','vpn','returned']
-const labels=['Alle','Aktiv','Inaktiv','Probleme','Namen','IP-Konflikte','MAC-Konflikte','DHCP','VPN','Wieder erkannt']
+const filters=['','on','off','problems','diff','ip','mac','dhcp','vpn','returned','repeatOnly']
+const labels=['Alle','Aktiv','Inaktiv','Probleme','Namen','IP-Konflikte','MAC-Konflikte','DHCP','VPN','Wieder erkannt','Nur Repeater']
 const managed=r=>boxes.some(b=>b.mac===r.mac.toUpperCase()||b.host===r.ip)
-const canClean=g=>boxes.length>1&&g.length&&!settings.read_only&&g.every(x=>!live(x)&&!reserved(x)&&!x.vpn&&!protectedDevice(x)&&x.mac&&macKey(x.mac)===macKey(g[0].mac))
+const primary=g=>g.filter(x=>!x.obs.diagnostic)
+const onlyRepeaters=g=>g.every(x=>x.obs.diagnostic)
+const connected=g=>g.some(x=>x.obs.links?.length)
+const activeGroup=g=>connected(g)||primary(g).some(live)
+const secondaryOnly=g=>onlyRepeaters(g)&&!connected(g)&&rows.some(x=>!x.obs.diagnostic)
+const displayIp=g=>{
+    const candidates=primary(g).filter(x=>x.ip)
+    const preferred=candidates.find(x=>boxes[x.b].dhcp===true)||candidates[0]
+    if(preferred)return preferred.ip
+    const ips=[...new Set(g.map(x=>x.obs.ip).filter(Boolean))]
+    return ips.length===1?ips[0]:''
+}
+const rank=x=>x.obs.diagnostic?10:(/^PC-(?:[0-9A-F]{2}-){5}[0-9A-F]{2}$|^PC-(?:[0-9]+-){3}[0-9]+$/i.test(name(x))?3:0)+
+    (boxes[x.b].mesh==='Mesh-Master'?0:boxes[x.b].dhcp===true?1:2)
+const canClean=g=>!connected(g)&&boxes.length>1&&g.length&&!settings.read_only&&g.every(x=>!live(x)&&!reserved(x)&&!x.vpn&&!protectedDevice(x)&&x.mac&&macKey(x.mac)===macKey(g[0].mac))
 const cleanButton=g=>canClean(g)?btn('cleanup','Mesh bereinigen',g[0].i,'danger'):''
 const canDelete=g=>!!g?.length&&!settings.read_only&&!g.some(x=>managed(x)||x.vpn)&&(g.some(x=>!x.compact)||canClean(g))
 const deleteButton=r=>canDelete(groups.find(g=>g.includes(r)))?btn('delete','Löschen',r.i,'danger'):''
@@ -292,7 +306,8 @@ function load(data) {
     rows = boxes.flatMap((b, i) => b.rows.map(r => ({
         ...r,
         b: i,
-        row: r
+        row: r,
+        obs:b.observations?.[r.UID]||{diagnostic:!!r.compact}
     }))).map((r, i) => ({
         ...r,
         i
@@ -306,20 +321,22 @@ function load(data) {
     })
     groups = [...map.values()]
     for (let g of groups) {
-        if(g.some(x=>boxes[x.b].repeater_groups?.[x.UID]))
-            g.sort((x,y)=>Number(boxes[y.b].mesh==='Mesh-Master')-Number(boxes[x.b].mesh==='Mesh-Master'))
+        g.sort((x,y)=>rank(x)-rank(y))
+        const core=primary(g)
+        const ip=displayIp(g)
+        for(const x of g)x.displayIp=ip
         const models=new Map()
         for(const x of g)for(const model of data.models?.[macKey(x.mac)]||[])models.set(model.toLowerCase(),model)
         for(const x of g)x.displayModel=models.size===1?models.values().next().value:''
         let r = g[0]
-        if (new Set(g.map(x => name(x).toLowerCase())).size > 1) issues.push([r, 'Abweichende Namen', 'Namen vergleichen und Zielboxen auswählen.', 'diff'])
-        if (new Set(g.map(x => x.ip).filter(Boolean)).size > 1) issues.push([r, 'Verschiedene IP-Adressen', 'Gerätedetails und DHCP-Zuordnung vergleichen.', 'ip'])
-        for (let x of g) {
+        if (new Set(core.map(x => name(x).toLowerCase())).size > 1) issues.push([r, 'Abweichende Namen', 'Namen vergleichen und Zielboxen auswählen.', 'diff'])
+        if (new Set(core.map(x => x.ip).filter(Boolean)).size > 1) issues.push([r, 'Verschiedene IP-Adressen', 'Gerätedetails und DHCP-Zuordnung vergleichen.', 'ip'])
+        for (let x of core) {
             for(const note of boxes[x.b].mac_notes?.[x.UID] || [])issues.push([x,...note])
-            if (x.ip && rows.some(y => y.ip === x.ip && macKey(y.mac)!==macKey(x.mac) && !boxes[x.b].mesh_peers?.[x.UID]?.includes(macKey(y.mac)))) issues.push([x, 'IP mehrfach zugeordnet', 'Aktivität und MAC-Adressen vergleichen.', 'ip'])
+            if (x.ip && rows.some(y => !y.obs.diagnostic && y.ip === x.ip && macKey(y.mac)!==macKey(x.mac) && !boxes[x.b].mesh_peers?.[x.UID]?.includes(macKey(y.mac)))) issues.push([x, 'IP mehrfach zugeordnet', 'Aktivität und MAC-Adressen vergleichen.', 'ip'])
             if(x.vpn)issues.push([x,'VPN-Profil','Inaktiv bedeutet, dass aktuell keine VPN-Verbindung besteht. Zugang in der FRITZ!Box verwalten.','detail'])
             else if(x.active==='0'&&protectedDevice(x))issues.push([x,'Infrastruktur inaktiv','Mesh-Status prüfen. Ausgemusterte Repeater lassen sich in der Geräteprüfung entfernen.','detail'])
-            if (!x.vpn && x.active === '0' && x.static_dhcp === '0' && !protectedDevice(x)) issues.push([x, 'Inaktives Profil', 'Auch ausgeschaltete Geräte erscheinen hier. Nur dauerhaft entfernte Geräte löschen.', 'delete'])
+            if (x===r && !activeGroup(g) && !g.some(y=>live(y)||reserved(y)||y.vpn||protectedDevice(y)||y.ip||y.obs.ip)) issues.push([x, 'Inaktives Profil', 'Auch ausgeschaltete Geräte erscheinen hier. Nur dauerhaft entfernte Geräte löschen.', 'delete'])
         }
     }
     if (!boxes.length) page = 0
@@ -503,7 +520,7 @@ function showBoxInfo(b){
 function networkHealth(){
     if(!boxes.length)return ''
     const conflict=issues.some(v=>conflictKinds.includes(v[3]))
-    const incomplete=!$('#cache').hidden||boxes.some(b=>b.locked||b.error||!b.rows.length)
+    const incomplete=!$('#cache').hidden||!rows.some(x=>!x.obs.diagnostic)||boxes.some(b=>b.locked||b.error||!b.rows.length)
     const content=!conflict&&incomplete?'Prüfung unvollständig':
         '<span class="'+(conflict?'failure':'success')+'">'+resultIcon(!conflict)+'</span>'+(conflict?'Probleme gefunden':'Alles in Ordnung')
     if(conflict)return '<button type="button" class="card health" data-act="problems" aria-label="Probleme gefunden · Betroffene Geräte anzeigen">'+content+glyph('chevron-right')+'</button>'
@@ -531,7 +548,8 @@ function render() {
     if(page===3){$('#content').innerHTML=backupView();return}
     const online = boxes.filter(b => !b.locked),
         dhcp = online.filter(b => b.dhcp === true)
-    const top = [online.filter(b=>!b.error).length+' von '+boxes.length+' online',groups.length+' Geräte · '+groups.filter(g=>g.some(live)).length+' aktiv', 'Verbindungen laut FRITZ!Box. Gestrichelte Linien markieren unsichere LAN-Pfade.'][page]
+    const devices=groups.filter(g=>!secondaryOnly(g))
+    const top = [online.filter(b=>!b.error).length+' von '+boxes.length+' online',devices.length+' Geräte · '+devices.filter(activeGroup).length+' aktiv', 'Verbindungen laut FRITZ!Box. Gestrichelte Linien markieren unsichere LAN-Pfade.'][page]
     let s = '<div class="bar"><h1>' + ['FRITZ!Boxen','Geräte','Mesh-Übersicht'][page] + '</h1>' + (page === 0 && !demo ? btn('add', '＋ Box / Repeater', '', 'primary') : page === 1 && dhcp.length && !settings.read_only ? btn('new', '＋ Reservierung', '', 'primary') : '') + '</div><p>' + top + '</p>'
     if (online.length !== boxes.length && page) s += '<div class="warn">Nicht alle Boxen sind verbunden. Ergebnisse unvollständig.</div>'
     if(settings.read_only)s+='<div class="warn">Nur-Lese-Modus aktiv · Änderungen an FRITZ!Boxen sind gesperrt.</div>'
@@ -544,7 +562,7 @@ function render() {
         s += '<div class="grid routers">'+boxes.map(boxCard).join('')+'</div>'
         if(online.length){
             const status=(id,key,title,desc)=>'<button class="statusRow" data-act="page" data-id="'+id+'">'+disc(key)+'<span>'+esc(title)+'<small>'+esc(desc)+'</small></span>'+glyph('chevron-right')+'</button>'
-            s+='<h2>Netzwerkstatus</h2><article class="card overview">'+status(1,'devices',groups.filter(g=>g.some(live)).length+' Geräte aktiv',groups.filter(g=>!g.some(live)).length+' inaktive Profile')+
+            s+='<h2>Netzwerkstatus</h2><article class="card overview">'+status(1,'devices',devices.filter(activeGroup).length+' Geräte aktiv',devices.filter(g=>!activeGroup(g)).length+' inaktive Profile')+
             (assistant?status(3,'backup-restore','Sicherungen',backupConfig.smb?backupConfig.primary+' und SMB · '+backupConfig.smb:backupConfig.path||'Speicher und Automatik'):'')+'</article>'
         }
     } else {
@@ -572,11 +590,11 @@ function returnText(x,event){
     return boxes[x.b].name+' · '+link+' · '+event.mac+' · '+event.uid+' → '+x.UID
 }
 function list() {
-    const ok = r => [r.vpn?'VPN':'',r.displayModel,r.name, r.friendly_name, r.ip, r.mac, r.maclist, boxes[r.b].name].join(' ').toLowerCase().includes(term.trim().toLowerCase())
+    const ok = r => [r.vpn?'VPN':'',r.displayModel,r.displayIp,r.name, r.friendly_name, r.ip, r.mac, r.maclist, boxes[r.b].name].join(' ').toLowerCase().includes(term.trim().toLowerCase())
     let head = [],
         body = []
     const info = r => '<small class="mono deviceAddresses">' +
-        [r.ip,r.mac].filter(Boolean).map(v=>'<span>'+esc(v)+'</span>').join(' • ') + '</small>'
+        [r.displayIp,r.mac].filter(Boolean).map(v=>'<span>'+esc(v)+'</span>').join(' • ') + '</small>'
     function deviceLabel(x,lease,vpn=x.vpn){
         const label=name(x)
         const model=x.displayModel
@@ -594,15 +612,18 @@ function list() {
             cells.map((v,j)=>'<td data-label="'+esc(head[j])+'">'+(j===0?disc(deviceIcon(name(r)))+'<strong class="mobileName">'+deviceLabel(r,lease,vpn)+'</strong>':'')+v+'</td>').join('')+'<td class="state">'+status+'</td>'+'<td class="bin">'+remove+'</td>'+'</tr>')
     }
     if (page===1) {
-        head=['IP • MAC',...boxes.map(b=>b.name),'Status','']
+        const columns=boxes.map((b,i)=>i).filter(i=>rows.some(x=>x.b===i&&!x.obs.diagnostic))
+        head=['IP • MAC',...columns.map(i=>boxes[i].name),'Status','']
         const selected=$('#boxFilter').value
         const counts=filters.map(()=>0)
         const entries=groups.map(g=>({g,visible:selected===''?g:g.filter(x=>x.b===Number(selected))}))
             .filter(({g,visible})=>visible.length&&g.some(ok))
-            .sort(({visible:[a]},{visible:[b]})=>byName.compare(name(a),name(b))||byName.compare(a.mac,b.mac))
-        for(const {g,visible} of entries){
-            const r=visible[0], on=visible.some(live)
-            const flags=new Set(['',on?'on':'off'])
+            .sort(({g:[a]},{g:[b]})=>byName.compare(name(a),name(b))||byName.compare(a.mac,b.mac))
+        for(const {g} of entries){
+            const r=g[0], on=activeGroup(g)
+            const flags=new Set(secondaryOnly(g)?[]:['',on?'on':'off'])
+            if(onlyRepeaters(g))flags.add('repeatOnly')
+            if(secondaryOnly(g)&&(selected!==''||term.trim()))flags.add('')
             for(const [x,,,kind] of issues)if(g.includes(x))flags.add(kind)
             if(conflictKinds.some(kind=>flags.has(kind)))flags.add('problems')
             if(g.some(x=>x.vpn))flags.add("vpn")
@@ -613,16 +634,16 @@ function list() {
             const tags=conflictKinds.map((key,i)=>flags.has(key)?pill(['Name','IP','MAC'][i],i?'conflict':'amber'):'').join(' ')
             const hint=flags.has('alias')&&!flags.has('mac')?pill('MAC-Hinweis','neutral'):''
             const seen=g.some(x=>returnsFor(x).length)?pill('Wieder erkannt','amber'):''
-            addRow(r,on,'edit',[info(r)+seen+tags+hint,...boxes.map((b,i)=>g.filter(x=>x.b===i).map(x=>deviceLabel(x,reserved(x))+(r.ip!==x.ip?'<small>'+esc(x.ip)+'</small>':'')).join('<br>')||'—')],canDelete(g),flags.has('dhcp'),g.some(x=>x.vpn))
+            addRow(r,on,'edit',[(onlyRepeaters(g)?'<span class="desktopOnly">'+deviceLabel(r,false)+'</span>':'')+info(r)+seen+tags+hint,...columns.map(i=>g.filter(x=>x.b===i&&!x.obs.diagnostic).map(x=>deviceLabel(x,reserved(x))+(r.displayIp!==x.ip&&x.ip?'<small>'+esc(x.ip)+'</small>':'')).join('<br>')||'—')],canDelete(g),flags.has('dhcp'),g.some(x=>x.vpn))
         }
         document.querySelectorAll('.stats button').forEach((el,i)=>{
             el.setAttribute('aria-pressed',String(filter===filters[i]))
             el.querySelector('b').textContent=counts[i]
-            el.hidden=[...conflictKinds,'problems','vpn','returned'].includes(filters[i]) && !counts[i] && filter!==filters[i]
+            el.hidden=[...conflictKinds,'problems','vpn','returned','repeatOnly'].includes(filters[i]) && !counts[i] && filter!==filters[i]
         })
     }
     $('#list').className='network'
-    $('#list').innerHTML=body.length?'<div class="sheet"><table><thead><tr>'+head.map(t=>'<th>'+esc(t)+'</th>').join('')+'</tr></thead><tbody>'+body.join('')+'</tbody></table></div><small>'+body.length+' Einträge</small>':'<div class="card">Keine passenden Einträge.</div>'
+    $('#list').innerHTML=(filter==='repeatOnly'?'<p>Nur auf Repeatern bekannte Geräte. Ein grauer Punkt bedeutet, dass keine aktuelle Verbindung bestätigt ist.</p>':'')+(body.length?'<div class="sheet"><table><thead><tr>'+head.map(t=>'<th>'+esc(t)+'</th>').join('')+'</tr></thead><tbody>'+body.join('')+'</tbody></table></div><small>'+body.length+' Einträge</small>':'<div class="card">Keine passenden Einträge.</div>')
 }
 
 function findings(group){
@@ -926,18 +947,19 @@ async function action(a, i) {
         }),true);
         return
     }
-    if (a === 'edit' && r.vpn)return action('detail',i)
+    if (a === 'edit' && (r.vpn||onlyRepeaters(groups.find(g=>g.includes(r)))))return action('detail',i)
     if (a === 'edit' || a === 'dhcp') {
         const g = groups.find(g => g.includes(r))
-        const locked=g.every(x=>x.compact)||g.some(protectedDevice)||settings.read_only
+        const editable=primary(g)
+        const locked=!editable.length||g.some(protectedDevice)||settings.read_only
         const joined=new Set(g.map(x=>macKey(x.mac))).size>1
         const caption=joined?'<div class="finding neutral">Mehrere Schnittstellen desselben Mesh-Geräts erkannt.</div>':''
-        const names=g.map((x,j)=>'<label class="choice"><input type="radio" name="source" value="'+x.i+'" '+(j===0?'checked':'')+'><span>'+esc(name(x))+'<small>'+esc(boxes[x.b].name)+' · '+esc(x.ip)+'</small></span></label>').join('')
-        const targets=g.filter(x=>!x.compact).map(x=>'<label class="choice"><input type="checkbox" name="target" value="'+x.i+'" '+(g.length===1?'checked':'')+'>'+esc(boxes[x.b].name)+'</label>').join('')
-        const naming=locked?caption+g.map(tile).join('')+'<p>Namensänderung gesperrt.</p>':
+        const names=editable.map((x,j)=>'<label class="choice"><input type="radio" name="source" value="'+x.i+'" '+(j===0?'checked':'')+'><span>'+esc(name(x))+'<small>'+esc(boxes[x.b].name)+' · '+esc(x.ip)+'</small></span></label>').join('')
+        const targets=editable.map(x=>'<label class="choice"><input type="checkbox" name="target" value="'+x.i+'" '+(editable.length===1?'checked':'')+'>'+esc(boxes[x.b].name)+'</label>').join('')
+        const naming=locked?caption+editable.map(tile).join('')+'<p>'+(editable.length?'Namensänderung gesperrt.':'Nur Repeaterprofile vorhanden. Lokale Daten unter „Prüfen“.')+'</p>':
             '<h3>Welchen Namen übernehmen?</h3>'+names+'<label class="choice"><input type="radio" name="source" value="manual">Eigener Name</label>'+field('Neuer Name','value',name(g[0]))+'<h3>Auf diesen Boxen ändern</h3>'+targets
         const tabs='<div class="deviceTabs">'+btn('naming','Benamung')+btn('leases','DHCP')+'</div>'
-        modal(name(r),'<small>'+esc(r.ip||'Ohne IP')+' · '+esc(r.mac)+'</small>'+tabs+'<fieldset id="naming">'+naming+'</fieldset><fieldset id="leases" hidden></fieldset>',locked?null:'Vorschau',f=>{
+        modal(name(r),'<small>'+esc(r.displayIp||'Ohne IP')+' · '+esc(r.mac)+'</small>'+tabs+'<fieldset id="naming">'+naming+'</fieldset><fieldset id="leases" hidden></fieldset>',locked?null:'Vorschau',f=>{
             if($('#naming').disabled)return
             const selected=f.getAll('target').map(v=>rows[Number(v)])
             if(!selected.length)throw Error('Mindestens eine Zielbox auswählen.')
@@ -1002,20 +1024,23 @@ async function action(a, i) {
         const hits=findings(group)
         const normalized=group.map(x=>[...new Set([x.mac,...x.maclist.split(',')].map(macKey).filter(a=>/^[A-F0-9]{12}$/.test(a)&&a!=='000000000000'))].sort().join(','))
         const sameAliases=normalized.length>1&&normalized[0].includes(',')&&new Set(normalized).size===1
-        let html='<p class="mono">'+esc(r.mac)+'</p>'+(hits?'<details class="summary" open><summary>Hinweise und Empfehlungen</summary>'+hits+'</details>':'')
+        const summary=onlyRepeaters(group)?'<div class="finding neutral">Nur Repeaterprofile. Ein lokaler Eintrag allein belegt keine aktuelle Verbindung.</div>':''
+        let html='<p class="mono">'+esc(r.mac)+'</p>'+summary+(hits?'<details class="summary" open><summary>Hinweise und Empfehlungen</summary>'+hits+'</details>':'')
         if(sameAliases)html+='<div class="finding neutral">Übereinstimmende MAC-Listen · '+normalized[0].split(',').length+' Adressen einschließlich Haupt-MAC</div>'
         for (let x of group) {
-            html+='<article class="check"><div class="bar"><h3>'+esc(boxes[x.b].name)+'</h3>'+pill(live(x)?'Aktiv':'Inaktiv',live(x)?'green':'')+'</div><strong>'+esc(name(x))+'</strong>'
+            html+='<article class="check"><div class="bar"><h3>'+esc(boxes[x.b].name)+'</h3>'+pill((x.obs.diagnostic?'Lokal · ':'')+(live(x)?'Aktiv':'Inaktiv'),live(x)?'green':'')+'</div><strong>'+esc(name(x))+'</strong>'
+            if(x.obs.diagnostic)html+='<small>Lokales Repeaterprofil · nur zur Diagnose. Der lokale Status kann vom Mesh abweichen.</small>'
+            if(x.obs.links?.length)html+='<small>Verbindung laut Mesh · '+esc(x.obs.links.join(', '))+'</small>'
             const reports=boxes[x.b].wlan_sources?.[macKey(x.mac)]
             if(reports?.length)html+='<small>WLAN-Quelle laut Mesh · '+esc(reports.join(', '))+'</small>'
-            html+=facts([['Haupt-MAC',x.mac],['Aktuelle IP',x.ip],['Reservierung',x.compact?'Nicht gemeldet':reserved(x)?'Ja':'Nein']])
+            html+=facts([['Haupt-MAC',x.mac],['IP im Geräteprofil',x.ip],['IP laut Mesh',x.obs.ip],['Reservierung',x.compact?'Nicht gemeldet':reserved(x)?'Ja':'Nein']])
             try {
                 const d = await api('detail', {
                     host: boxes[x.b].host,
                     row: x.row
                 })
                 html+=facts([['IPv4 im Profil',d.ipv4.join(', ')],['Nachbarname',d.neighbor]])
-                if(d.wlan?.length&&!live(x)&&!x.ip&&!d.mesh?.length)
+                if(d.wlan?.length&&!live(x)&&!x.ip&&!x.obs.ip&&!d.mesh?.length&&!connected(group))
                     html+='<div class="finding neutral">Inaktives Profil mit WLAN-Verweis, ohne aktuelle IP und Mesh-ID. Die Box kennt die MAC noch. Eine erneute Erkennung ist möglich.</div>'
                 html+='<details><summary>Technische Details</summary>'+facts([['Profil-ID',x.UID],['MAC-Liste',x.maclist],['Mesh-ID',d.mesh],['WLAN-Verweis',d.wlan],['Modell',d.model],['Nexus',d.nexus]])+'</details>'
             } catch (e) {
@@ -1037,7 +1062,7 @@ async function action(a, i) {
             } else html+='<small>DNS-Prüfung nicht verfügbar</small>'
             html+='</article>'
         }
-        if(!settings.read_only&&!group.some(x=>x.vpn||protectedDevice(x)))html+=btn('backedit',draft?'Zurück zur Bearbeitung':'Namen bearbeiten',r.i)
+        if(primary(group).length&&!settings.read_only&&!group.some(x=>x.vpn||protectedDevice(x)))html+=btn('backedit',draft?'Zurück zur Bearbeitung':'Namen bearbeiten',r.i)
         modal('Geräteprüfung',html+cleanButton(group))
         $('#form .actions').insertAdjacentHTML('afterbegin',deleteButton(r))
         const back=$('[data-act=backedit]')
