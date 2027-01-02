@@ -1,3 +1,7 @@
+## 0.15.1
+
+- Bei reduziertem Profil entfallen die DHCP- und DNS-Anzeigen auf der Boxkarte. Die Erkennung und die Boxdetails bleiben unverändert.
+
 ## 0.15.0
 
 - Netzwerkliste und Mesh-Übersicht unterscheiden Hauptprofile und lokale Repeatermeldungen. Für den Namen hat der Mesh-Master Vorrang, für die IP der DHCP-Server.

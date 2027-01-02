@@ -347,7 +347,9 @@ function badges(b) {
     if (b.locked) return pill('Gesperrt')
     const master=b.mesh==='Mesh-Master'
     const role=b.mesh==='Mesh-Mitglied'?'Mesh-Client':b.mesh==='Unbekannt'?'Mesh unklar':b.mesh
-    return pill(role,master?'master':role==='Mesh-Client'?'client':'amber') +
+    const meshBadge=pill(role,master?'master':role==='Mesh-Client'?'client':'amber')
+    if(b.compact)return meshBadge+(b.dhcp===false&&b.operating_mode==='IP-Client'?pill('IP-Client'):'')
+    return meshBadge +
         (b.dhcp===true?pill('DHCP','dhcpRole'):b.dhcp===null?pill('DHCP unklar','amber'):pill(b.operating_mode==='IP-Client'?'IP-Client':'DHCP aus')) +
         (b.dns?.length?'<span title="DNS-Anfrage an diese Box beantwortet">'+pill('DNS','dnsRole')+'</span>':pill('DNS unbestätigt'))
 }
