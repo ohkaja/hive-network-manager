@@ -1,3 +1,7 @@
+## 0.13.4
+
+- In der Netzwerkliste stehen IP und MAC nebeneinander, getrennt durch „•“. Fehlt eine Adresse, entfällt der Trenner.
+
 ## 0.13.3
 
 - Die Netzwerkliste zeigt das FRITZ!-Modell klein und grau hinter dem Namen und berücksichtigt es bei der Suche.

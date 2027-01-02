@@ -1,4 +1,4 @@
-# HIF!E Manager 0.13.3 · Beta
+# HIF!E Manager 0.13.4 · Beta
 
 Lokale Weboberfläche für eine oder mehrere FRITZ!Boxen im gleichen Heimnetz. Die App startet ohne vorkonfigurierte Zugangsdaten. Der automatische Namensabgleich erfordert eine separat eingerichtete HA-Automation.
 

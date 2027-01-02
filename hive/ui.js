@@ -566,7 +566,8 @@ function list() {
     const ok = r => [r.vpn?'VPN':'',r.displayModel,r.name, r.friendly_name, r.ip, r.mac, r.maclist, boxes[r.b].name].join(' ').toLowerCase().includes(term.trim().toLowerCase())
     let head = [],
         body = []
-    const info = r => '<b>' + esc(r.ip || 'Ohne IP') + '</b><small class="mono">' + esc(r.mac) + '</small>'
+    const info = r => '<small class="mono deviceAddresses">' +
+        [r.ip,r.mac].filter(Boolean).map(v=>'<span>'+esc(v)+'</span>').join(' • ') + '</small>'
     function deviceLabel(x,lease,vpn=x.vpn){
         const label=name(x)
         const model=x.displayModel
@@ -584,7 +585,7 @@ function list() {
             cells.map((v,j)=>'<td data-label="'+esc(head[j])+'">'+(j===0?disc(deviceIcon(name(r)))+'<strong class="mobileName">'+deviceLabel(r,lease,vpn)+'</strong>':'')+v+'</td>').join('')+'<td class="state">'+status+'</td>'+'<td class="bin">'+remove+'</td>'+'</tr>')
     }
     if (page===1) {
-        head=['IP / MAC',...boxes.map(b=>b.name),'Status','']
+        head=['IP • MAC',...boxes.map(b=>b.name),'Status','']
         const selected=$('#boxFilter').value
         const counts=filters.map(()=>0)
         const entries=groups.map(g=>({g,visible:selected===''?g:g.filter(x=>x.b===Number(selected))}))

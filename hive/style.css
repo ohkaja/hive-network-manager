@@ -109,9 +109,11 @@ th,td{padding:12px 14px;max-width:260px}
 th{color:var(--mut);font-weight:500;font-size:14px}
 tbody tr{border-top:1px solid var(--line)}
 #list tbody tr{cursor:pointer}
-#list td:first-child{min-width:210px}
+#list td:first-child{min-width:300px;max-width:350px}
+.deviceAddresses{font-size:13px}
+.deviceAddresses span{white-space:nowrap}
 td:first-child .disc{float:left;margin-right:12px}
-td:first-child b,.mobileName{font-weight:500}
+.mobileName{font-weight:500}
 td:first-child .pill{margin:3px 3px 0 0}
 .state,.bin{width:42px;text-align:center;padding:2px 6px}
 .deviceModel{display:inline;font-size:13px;font-weight:400;color:var(--mut);overflow-wrap:anywhere}
@@ -181,7 +183,7 @@ details[open]>summary{margin-bottom:12px}
  .stats button{font-size:13px;padding:7px 10px}
  .sheet{overflow:hidden}
 #list table,#list tbody{display:block}
-#list thead,#list tbody td:not(:first-child):not(.state):not(.bin),#list td:first-child>b,#list td:first-child>.neutral{display:none}
+#list thead,#list tbody td:not(:first-child):not(.state):not(.bin),#list td:first-child>.neutral{display:none}
 #list tbody tr{display:grid;grid-template-columns:minmax(0,1fr) 22px 40px;align-items:center;padding:10px 7px 10px 12px}
 #list tbody tr:first-child{border:0}
 #list td,#list td:first-child,#list .bin,#list .state{padding:0;width:auto;min-width:0;max-width:none}
@@ -258,3 +260,9 @@ html{overscroll-behavior-y:contain}
  color:var(--orange);background:color-mix(in srgb,#ff9900 14%,var(--card));border-color:color-mix(in srgb,#ff9900 38%,var(--line))
 }
 button.disableBackup:hover{background:color-mix(in srgb,#ff9900 24%,var(--card))}
+@media(max-width:365px){
+ #list td:first-child .disc{display:none}
+ #list td:first-child{grid-template-columns:0 minmax(0,1fr)}
+ #list tbody tr{padding-inline:6px 2px}
+ .deviceAddresses{font-size:11px}
+}
