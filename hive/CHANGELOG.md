@@ -1,3 +1,9 @@
+## 0.13.2
+
+- „Probleme gefunden“ öffnet direkt die betroffenen Geräte im Netzwerk. „Alle“ hebt den Filter auf.
+- Die Liste sortiert alphabetisch nach Anzeigename und berücksichtigt Zahlen im Namen.
+- „Sicherung deaktivieren“ ist auf der Sicherungsseite und im Boxmenü hellorange hervorgehoben.
+
 ## 0.13.1
 
 - Der Sicherungsstatus steht neben dem Boxnamen und dem Sicherungssymbol. „Aktuell“ gilt für alle konfigurierten Ziele zusammen.

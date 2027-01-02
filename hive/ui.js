@@ -65,8 +65,10 @@ function confirmBackup(){
  try{return localStorage.getItem(pref)!=='off'}catch{return true}
 }
 const protectedDevice=r=>/fritz!|(?:^|[- ])rpt[-_ ]?[0-9]+|repeater/i.test(r.name+' '+r.friendly_name)||boxes.some(b=>b.mac===r.mac.toUpperCase())
-const filters=['','on','off','diff','ip','mac','dhcp','vpn']
-const labels=['Alle','Aktiv','Inaktiv','Namen','IP-Konflikte','MAC-Konflikte','DHCP','VPN']
+const conflictKinds=['diff','ip','mac']
+const byName=new Intl.Collator('de',{numeric:true,sensitivity:'base'})
+const filters=['','on','off','problems','diff','ip','mac','dhcp','vpn']
+const labels=['Alle','Aktiv','Inaktiv','Probleme','Namen','IP-Konflikte','MAC-Konflikte','DHCP','VPN']
 const managed=r=>boxes.some(b=>b.mac===r.mac.toUpperCase()||b.host===r.ip)
 const deleteButton=r=>settings.read_only||managed(r)||r.vpn?'':btn('delete','Löschen',r.i,'danger')
 let acknowledge=false, closeTimer
@@ -299,9 +301,7 @@ function load(data) {
         if (!map.has(k)) map.set(k, [])
         map.get(k).push(r)
     })
-    groups = [...map.values()].sort((a, b) => a[0].ip.localeCompare(b[0].ip, 'de', {
-        numeric: true
-    }))
+    groups = [...map.values()]
     for (let g of groups) {
         if(g.some(x=>boxes[x.b].repeater_groups?.[x.UID]))
             g.sort((x,y)=>Number(boxes[y.b].mesh==='Mesh-Master')-Number(boxes[x.b].mesh==='Mesh-Master'))
@@ -392,6 +392,7 @@ function showFiles(b){
         '<div class="fileScroll"><table class="backupTable"><thead><tr><th>Datum</th><th>Ziel</th><th>FRITZ!OS</th><th>Aktionen</th></tr></thead><tbody>'+lines+'</tbody></table></div>':
         '<p>Keine Sicherungen verfügbar.</p>'))
 }
+const backupToggle=(active,i)=>btn('backup_toggle',active?'Sicherung deaktivieren':'Sicherung aktivieren',i,active?'disableBackup':'')
 function backupView(){
     downloads=[]
     const c=backupConfig
@@ -405,7 +406,7 @@ function backupView(){
                 '<small>'+esc(b.host)+' · Automatik '+(x.auto?(b.locked||!c.ready?'pausiert':'aktiv'):'aus')+'</small>'+
                 errors.map(e=>'<div class="warn">'+esc(e)+'</div>').join('')+
                 '<div class="archiveActions">'+btn('backup_now','Jetzt sichern',i,'primary')+
-                btn('backup_toggle',x.auto?'Sicherung deaktivieren':'Sicherung aktivieren',i)+
+                backupToggle(x.auto,i)+
                 btn('backup_files','Sicherungen anzeigen',i)+btn('backup_cert','Zertifikat anzeigen',i)+'</div></article>'
         }).join('')+'</div>'+backupOptions()
 }
@@ -477,7 +478,7 @@ async function backupAction(a,i){
 
 function boxCard(b,i){
     const online=!b.locked&&!b.error, status=online?'Online':'Offline oder gesperrt'
-    const extra=(assistant?btn('backup_toggle',b.backup?.auto?'Sicherung deaktivieren':'Sicherung aktivieren',i)+btn('backup_now','Jetzt sichern',i)+btn('page','Sicherungen anzeigen',3):'')+(b.locked?'':btn('lock','Sperren',i))+(b.remembered?btn('forget','Zugang löschen',i,'danger'):'')
+    const extra=(assistant?backupToggle(b.backup?.auto,i)+btn('backup_now','Jetzt sichern',i)+btn('page','Sicherungen anzeigen',3):'')+(b.locked?'':btn('lock','Sperren',i))+(b.remembered?btn('forget','Zugang löschen',i,'danger'):'')
     const actions='<div class="boxTools">'+tool('box_info','Boxdetails anzeigen',i)+(demo?'':tool('login',b.locked?'Anmelden':'Zugang ändern',i)+tool('remove','Box entfernen',i)+
         (extra?tool('more','Weitere Aktionen',i)+'<div class="boxMenu" id="more'+i+'" hidden>'+extra+'</div>':''))+'</div>'
     return '<article class="card routerCard"><div class="routerTop">'+disc('router-wireless')+'<span class="dot '+(online?'up':'down')+'" role="img" aria-label="'+status+'" title="'+status+'"></span>'+
@@ -495,10 +496,11 @@ function showBoxInfo(b){
 }
 function networkHealth(){
     if(!boxes.length)return ''
-    const conflict=issues.some(v=>['diff','mac','ip'].includes(v[3]))
+    const conflict=issues.some(v=>conflictKinds.includes(v[3]))
     const incomplete=!$('#cache').hidden||boxes.some(b=>b.locked||b.error||!b.rows.length)
     const content=!conflict&&incomplete?'Prüfung unvollständig':
         '<span class="'+(conflict?'failure':'success')+'">'+resultIcon(!conflict)+'</span>'+(conflict?'Probleme gefunden':'Alles in Ordnung')
+    if(conflict)return '<button type="button" class="card health" data-act="problems" aria-label="Probleme gefunden · Betroffene Geräte anzeigen">'+content+glyph('chevron-right')+'</button>'
     return '<div class="card health" role="status">'+content+'</div>'
 }
 function closeMenus(focus=false){
@@ -577,24 +579,26 @@ function list() {
         head=['IP / MAC',...boxes.map(b=>b.name),'Status','']
         const selected=$('#boxFilter').value
         const counts=filters.map(()=>0)
-        for(const g of groups){
-            const visible=g.filter(x=>selected===''||x.b===Number(selected))
-            if(!visible.length || !g.some(ok))continue
-            const r=g[0], on=visible.some(live)
+        const entries=groups.map(g=>({g,visible:selected===''?g:g.filter(x=>x.b===Number(selected))}))
+            .filter(({g,visible})=>visible.length&&g.some(ok))
+            .sort(({visible:[a]},{visible:[b]})=>byName.compare(name(a),name(b))||byName.compare(a.mac,b.mac))
+        for(const {g,visible} of entries){
+            const r=visible[0], on=visible.some(live)
             const flags=new Set(['',on?'on':'off'])
             for(const [x,,,kind] of issues)if(g.includes(x))flags.add(kind)
+            if(conflictKinds.some(kind=>flags.has(kind)))flags.add('problems')
             if(g.some(x=>x.vpn))flags.add("vpn")
             if(g.some(reserved))flags.add("dhcp")
             filters.forEach((f,i)=>{if(flags.has(f))counts[i]++})
             if(!flags.has(filter))continue
-            const tags=['diff','ip','mac'].map((key,i)=>flags.has(key)?pill(['Name','IP','MAC'][i],i?'conflict':'amber'):'').join(' ')
+            const tags=conflictKinds.map((key,i)=>flags.has(key)?pill(['Name','IP','MAC'][i],i?'conflict':'amber'):'').join(' ')
             const hint=flags.has('alias')&&!flags.has('mac')?pill('MAC-Hinweis','neutral'):''
             addRow(r,on,'edit',[info(r)+tags+hint,...boxes.map((b,i)=>g.filter(x=>x.b===i).map(x=>deviceLabel(x,reserved(x))+(r.ip!==x.ip?'<small>'+esc(x.ip)+'</small>':'')).join('<br>')||'—')],!g.some(x=>managed(x)||x.vpn),flags.has('dhcp'),g.some(x=>x.vpn))
         }
         document.querySelectorAll('.stats button').forEach((el,i)=>{
             el.setAttribute('aria-pressed',String(filter===filters[i]))
             el.querySelector('b').textContent=counts[i]
-            el.hidden=['ip','mac','diff','vpn'].includes(filters[i]) && !counts[i] && filter!==filters[i]
+            el.hidden=[...conflictKinds,'problems','vpn'].includes(filters[i]) && !counts[i] && filter!==filters[i]
         })
     }
     $('#list').className='network'
@@ -796,9 +800,10 @@ async function action(a, i) {
         dialog.close();
         return
     }
-    if (a === 'page') {
-        expanded=false;page = i;
-        term = filter = '';
+    if (a === 'page' || a === 'problems') {
+        expanded=false;page = a==='problems'?1:i;
+        term = '';
+        filter = a==='problems'?'problems':'';
         if(page===3)await refreshBackups();else render();
         window.scrollTo(0,0)
         return

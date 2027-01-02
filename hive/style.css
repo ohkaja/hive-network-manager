@@ -60,6 +60,9 @@ footer{text-align:center;margin:26px 0;font-size:12px}
 .boxMenu button{display:flex;width:100%;justify-content:start;border-radius:9px}
 .boxTitle{gap:6px}
 .health{display:flex;align-items:center;gap:12px;padding:10px 14px;margin:0 0 10px;font-weight:500}
+button.health{width:100%;text-align:left;color:var(--fg)}
+button.health>svg{margin-left:auto;color:var(--mut)}
+button.health:hover{background:color-mix(in srgb,var(--blue) 8%,var(--card))}
 .health .resultIcon{width:38px;height:38px;margin:0}
 .disc{display:inline-grid;place-items:center;flex:none;width:44px;height:44px;background:var(--pale);color:var(--blue);border-radius:50%}
 .overview,.sheet{padding:0;overflow:hidden}
@@ -249,3 +252,8 @@ html{overscroll-behavior-y:contain}
  .routerTop .disc{display:none}
  .backupTable :is(th,td):nth-child(3){display:none}
 }
+
+.archiveActions button.disableBackup,.boxMenu button.disableBackup{
+ color:var(--orange);background:color-mix(in srgb,#ff9900 14%,var(--card));border-color:color-mix(in srgb,#ff9900 38%,var(--line))
+}
+button.disableBackup:hover{background:color-mix(in srgb,#ff9900 24%,var(--card))}

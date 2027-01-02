@@ -2,7 +2,7 @@
 
 HIF!E Manager verwaltet eine oder mehrere FRITZ!Boxen im selben Heimnetz über Home Assistant. Die App vergleicht Gerätenamen, zeigt Mesh-Verbindungen und verwaltet DHCP-Reservierungen. Mesh-Master, DHCP-Server und DNS-Dienst können auf unterschiedlichen Boxen laufen.
 
-**Beta · Stand 0.13.1** · [Releases](https://github.com/ohkaja/hive-network-manager/releases) · [Änderungsverlauf](hive/CHANGELOG.md) · [Technische Anleitung](hive/DOCS.md)
+**Beta · Stand 0.13.2** · [Releases](https://github.com/ohkaja/hive-network-manager/releases) · [Änderungsverlauf](hive/CHANGELOG.md) · [Technische Anleitung](hive/DOCS.md)
 
 Die App ist auf FRITZ!OS 8.55 mit V2-Anmeldung ausgelegt. Sie nutzt TR-064 sowie interne, versionsabhängige Schnittstellen von FRITZ!OS (`query.lua` und REST).
 
@@ -10,7 +10,7 @@ Die App ist auf FRITZ!OS 8.55 mit V2-Anmeldung ausgelegt. Sie nutzt TR-064 sowie
 
 Die feste Leiste am unteren Rand führt zu **Boxen → Netzwerk → Sicherungen → Mesh**. Außerhalb von Home Assistant entfällt der Bereich Sicherungen.
 
-Unter **Boxen** öffnet die Statuszeile über den Boxen den Namensabgleich. Im Netzwerk öffnen sich per Klick auf eine Zeile die Gerätedetails. Das orange DHCP-Symbol führt direkt zur Reservierung. Die Symbole neben Geräten orientieren sich am Namen und haben keinen Einfluss auf die Zuordnung.
+Unter **Boxen** öffnet **Probleme gefunden** die alphabetische Netzwerkliste mit allen betroffenen Geräten. **Alle** hebt den Filter auf. Die Zeile **Namensabgleich** öffnet das Protokoll. Im Netzwerk öffnen sich per Klick auf eine Zeile die Gerätedetails. Das orange DHCP-Symbol führt direkt zur Reservierung. Die Symbole neben Geräten orientieren sich am Namen und haben keinen Einfluss auf die Zuordnung.
 
 Die Darstellung folgt automatisch dem Hell- oder Dunkelmodus von Home Assistant, sofern dieser erreichbar ist. Andernfalls gilt der Systemmodus. Am oberen Seitenrand nach unten ziehen und loslassen, um zu aktualisieren. Am Desktop auf den Zeitstempel im Fußbereich klicken. Die Sicherungsseite summiert die Dateigrößen der gelisteten Exporte je Box, je Ziel und insgesamt.
 
