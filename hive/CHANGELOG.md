@@ -1,3 +1,8 @@
+## 0.14.2
+
+- Papierkorb und Löschen im Dialog sind wieder verfügbar, wenn ein Gerät zusätzlich auf einem Repeater mit reduziertem Profil auftaucht.
+- Die normale Löschung prüft alle Boxen und kennzeichnet reduzierte Profile in der Vorschau als ausgelassen. Für inaktive Profile bleibt „Mesh bereinigen“ verfügbar.
+
 ## 0.14.1
 
 - IP-Clients und Bridges werden auch bei gesetzter DHCP-Option nicht als DHCP-Server angeboten. Die Mesh-Rolle bleibt unabhängig.

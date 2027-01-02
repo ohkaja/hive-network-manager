@@ -72,7 +72,8 @@ const labels=['Alle','Aktiv','Inaktiv','Probleme','Namen','IP-Konflikte','MAC-Ko
 const managed=r=>boxes.some(b=>b.mac===r.mac.toUpperCase()||b.host===r.ip)
 const canClean=g=>boxes.length>1&&g.length&&!settings.read_only&&g.every(x=>!live(x)&&!reserved(x)&&!x.vpn&&!protectedDevice(x)&&x.mac&&macKey(x.mac)===macKey(g[0].mac))
 const cleanButton=g=>canClean(g)?btn('cleanup','Mesh bereinigen',g[0].i,'danger'):''
-const deleteButton=r=>settings.read_only||managed(r)||r.vpn||groups.find(g=>g.includes(r))?.some(x=>x.compact)?'':btn('delete','Löschen',r.i,'danger')
+const canDelete=g=>!!g?.length&&!settings.read_only&&!g.some(x=>managed(x)||x.vpn)&&(g.some(x=>!x.compact)||canClean(g))
+const deleteButton=r=>canDelete(groups.find(g=>g.includes(r)))?btn('delete','Löschen',r.i,'danger'):''
 let acknowledge=false, closeTimer
 function resultIcon(ok){
     const path=ok?'M18 32l9 9 19-20':'M21 21l22 22M43 21L21 43'
@@ -587,7 +588,7 @@ function list() {
     function addRow(r,on,act,cells,trash=false,lease=false,vpn=false){
         const label=on?'Aktiv':'Inaktiv'
         const status='<span class="dot" role="img" aria-label="'+label+'" title="'+label+'"></span>'
-        const labelTrash='Geräteprofil auf allen Boxen löschen'
+        const labelTrash='Löschung der Geräteprofile prüfen'
         const remove=trash&&!settings.read_only?'<button type="button" class="trash" data-act="delete" data-id="'+r.i+'" title="'+labelTrash+'" aria-label="'+labelTrash+'"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg></button>':''
         body.push('<tr tabindex="0" data-id="'+r.i+'" data-act="'+act+'" class="'+(on?'online':'offline')+'">'+
             cells.map((v,j)=>'<td data-label="'+esc(head[j])+'">'+(j===0?disc(deviceIcon(name(r)))+'<strong class="mobileName">'+deviceLabel(r,lease,vpn)+'</strong>':'')+v+'</td>').join('')+'<td class="state">'+status+'</td>'+'<td class="bin">'+remove+'</td>'+'</tr>')
@@ -612,7 +613,7 @@ function list() {
             const tags=conflictKinds.map((key,i)=>flags.has(key)?pill(['Name','IP','MAC'][i],i?'conflict':'amber'):'').join(' ')
             const hint=flags.has('alias')&&!flags.has('mac')?pill('MAC-Hinweis','neutral'):''
             const seen=g.some(x=>returnsFor(x).length)?pill('Wieder erkannt','amber'):''
-            addRow(r,on,'edit',[info(r)+seen+tags+hint,...boxes.map((b,i)=>g.filter(x=>x.b===i).map(x=>deviceLabel(x,reserved(x))+(r.ip!==x.ip?'<small>'+esc(x.ip)+'</small>':'')).join('<br>')||'—')],!g.some(x=>managed(x)||x.vpn)&&(!g.some(x=>x.compact)||canClean(g)),flags.has('dhcp'),g.some(x=>x.vpn))
+            addRow(r,on,'edit',[info(r)+seen+tags+hint,...boxes.map((b,i)=>g.filter(x=>x.b===i).map(x=>deviceLabel(x,reserved(x))+(r.ip!==x.ip?'<small>'+esc(x.ip)+'</small>':'')).join('<br>')||'—')],canDelete(g),flags.has('dhcp'),g.some(x=>x.vpn))
         }
         document.querySelectorAll('.stats button').forEach((el,i)=>{
             el.setAttribute('aria-pressed',String(filter===filters[i]))
@@ -693,13 +694,16 @@ async function preview(op, items, value = '') {
         }))
     })
     const cleaning=op==='cleanup', removing=cleaning||op==='delete'
-    let text = res.preview.map((p, i) => tile(items.find(x=>boxes[x.b].host===p.box)||items[i]) + '<b>' + esc(({
+    const planned=res.preview.filter(p=>p.method!=='SKIP')
+    let text = res.preview.map((p, i) => p.method==='SKIP'
+        ? '<div class="tile">'+pill('Ausgelassen','amber')+' '+esc(boxes.find(b=>b.host===p.box).name)+'<small>'+esc(p.reason)+'</small></div>'
+        : tile(items.find(x=>boxes[x.b].host===p.box)||items[i]) + '<b>' + esc(({
         name: 'Neuer Name · ' + value,
         reserve: 'Reservieren · ' + value,
         release: 'Reservierung aufheben',
-        delete: 'Profil löschen · '+(live(items[i])?'aktiv':'inaktiv')
+        delete: 'Profil löschen · '+(live(p.before)?'aktiv':'inaktiv')
     })[op]) + '</b><small>IPv4 im Profil · ' + esc(p.ipv4.join(', ') || '—') + '</small>').join('')
-    text += '<div class="warn">Änderung an ' + items.length + ' Box(en). Unterbrechung möglich. ' + (op === 'delete' ? 'Alle zugehörigen Geräteeinstellungen gehen verloren. Gelöschte Profile lassen sich nicht automatisch zurückholen. Neuerkennung ungewiss.' : op === 'reserve' ? 'Andere statische Geräte können unsichtbar sein. Zieladresse selbst prüfen. Die neue IP wird gegebenenfalls erst beim nächsten DHCP-Bezug aktiv.' : '') + '</div>'
+    text += '<div class="warn">Änderung an ' + planned.length + ' Box(en). Unterbrechung möglich. ' + (op === 'delete' ? 'Alle zugehörigen Geräteeinstellungen gehen verloren. Gelöschte Profile lassen sich nicht automatisch zurückholen. Neuerkennung ungewiss.' : op === 'reserve' ? 'Andere statische Geräte können unsichtbar sein. Zieladresse selbst prüfen. Die neue IP wird gegebenenfalls erst beim nächsten DHCP-Bezug aktiv.' : '') + '</div>'
     if(cleaning){
         const count=res.preview.filter(p=>p.method==='DELETE').length
         text='<p>'+esc(items[0].mac)+' · '+boxes.length+' verwaltete Geräte geprüft</p>'+
@@ -720,7 +724,9 @@ async function preview(op, items, value = '') {
     if(res.preview.some(p=>p.method==='POST'))text+='<div class="warn"><b>Neues Profil auf der DHCP-Box · experimentell</b><p>FRITZ!OS kann die Anlage ablehnen. Bei unklarer Antwort die Geräteliste prüfen. Es erfolgt kein zweiter Schreibversuch.</p></div>'
     const leases=res.preview.filter(p=>p.reservation)
     if(op==='delete'){
-        text+='<p>Die Löschung gilt für alle angezeigten Boxen, unabhängig vom Tabellenfilter.</p>'
+        text+=planned.length<res.preview.length
+            ? '<p>Ausgelassene Profile bleiben erhalten und können das Gerät erneut melden.</p>'
+            : '<p>Die Löschung gilt für alle angezeigten Boxen, unabhängig vom Tabellenfilter.</p>'
         if(leases.length){
             text+='<div class="warn"><b>DHCP-Reservierung wird ebenfalls gelöscht</b>'+
                 leases.map(p=>'<p>'+esc(boxes.find(b=>b.host===p.box).name)+' · '+esc(p.reservation)+'</p>').join('')+
@@ -753,6 +759,8 @@ async function preview(op, items, value = '') {
         const lines=data.messages.slice()
         let ok=data.ok===true
         let title=ok?(removing?'Profil entfernt · Nachprüfung läuft':'Änderung bestätigt'):data.completed?'Teilweise ausgeführt ('+data.completed+' von '+data.total+')':'Ausführung nicht bestätigt'
+        if(ok&&op==='delete'&&planned.length<res.preview.length)
+            title=planned.length+' Profil(e) entfernt · '+(res.preview.length-planned.length)+' ausgelassen'
         try{
             const fresh=await send('status',{})
             load(fresh)
@@ -981,7 +989,7 @@ async function action(a, i) {
     if(a==='cleanup')return preview('cleanup',groups.find(g=>g.includes(r)))
     if(a==='delete'){
         const g=groups.find(g=>g.includes(r))
-        if(g.some(x=>x.compact)){
+        if(g.every(x=>x.compact)){
             if(canClean(g))return preview('cleanup',g)
             throw Error('Reduziertes Repeaterprofil. Nur eindeutig inaktive Geräte ohne Reservierung lassen sich im Mesh bereinigen.')
         }

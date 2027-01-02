@@ -2,7 +2,7 @@
 
 HIF!E Manager verwaltet eine oder mehrere FRITZ!Boxen im selben Heimnetz über Home Assistant. Die App vergleicht Gerätenamen, zeigt Mesh-Verbindungen und verwaltet DHCP-Reservierungen. Mesh-Master, DHCP-Server und DNS-Dienst können auf unterschiedlichen Boxen laufen.
 
-**Beta · Stand 0.14.1** · [Releases](https://github.com/ohkaja/hive-network-manager/releases) · [Änderungsverlauf](hive/CHANGELOG.md) · [Technische Anleitung](hive/DOCS.md)
+**Beta · Stand 0.14.2** · [Releases](https://github.com/ohkaja/hive-network-manager/releases) · [Änderungsverlauf](hive/CHANGELOG.md) · [Technische Anleitung](hive/DOCS.md)
 
 Die App ist auf FRITZ!OS 8.55 mit V2-Anmeldung ausgelegt. Sie nutzt TR-064 sowie interne, versionsabhängige Schnittstellen von FRITZ!OS (`query.lua` und REST).
 
@@ -19,6 +19,8 @@ Unter **Netzwerk → Inaktiv → Gerät → Mesh bereinigen** die Vorschau pro M
 Die App prüft die Zuordnung vor jedem Löschen erneut. Bei einem Abbruch bleiben bereits ausgeführte Löschungen bestehen. Diese Funktion ersetzt keine Sicherung.
 
 ## Löschkontrolle
+
+Der Papierkorb und **Löschen** im Gerätedialog prüfen alle eingebundenen Boxen. Reduzierte Repeaterprofile bleiben bei dieser Aktion erhalten und werden in der Vorschau als ausgelassen gekennzeichnet. Bei ausschließlich reduzierten Profilen führt der Papierkorb für geeignete inaktive Geräte zur Mesh-Bereinigung.
 
 Nach jedem Löschen prüft die App auf der jeweiligen Box, ob die bisherige Profil-ID verschwunden ist. Bei unveränderter ID oder fehlender Bestätigung stoppt sie weitere Löschungen. Bleibt die Ansicht offen, folgen nach etwa 15 und 60 Sekunden weitere Leseabfragen. Ein erneuter Fund löst keine weitere Löschung aus.
 

@@ -679,6 +679,19 @@ def change(req, expect=None):
                         continue
                     check(t and hits == [t["row"]] and hits[0]["mac"].upper() == target_request(t)["mac"],
                           "Zuordnung fehlt, ist mehrdeutig oder hat sich geändert. Neu laden.")
+                    # Reduced profiles are read-only here. Keep their live snapshot in
+                    # the confirmation plan, never in the write or reservation jobs.
+                    row = hits[0]
+                    if row.get("compact"):
+                        check(not row.get("vpn") and row["UID"] == t["uid"]
+                              and row["ip"] not in boxes
+                              and not macs(row).intersection(v["mac"] for v in boxes.values())
+                              and (mixed or macs(row) == {req["mac"]}),
+                              "Geschütztes oder mehrdeutiges Repeaterprofil.")
+                        result.append(dict(box=h, before=row, method="SKIP", repeater=False,
+                                           ipv4=[], reservation=None,
+                                           reason="Reduziertes Profil bleibt erhalten. Für inaktive Geräte ist die Mesh-Bereinigung verfügbar."))
+                        continue
                 preview = inspect_target(c, b, target_request(t), t, rows)
             except Stop as e:
                 raise Stop(f"{h} · {e}") from None
@@ -687,6 +700,7 @@ def change(req, expect=None):
             result.append(preview)
             jobs.append((c, b, t, preview))
         if deleting:
+            check(jobs, "Nur reduzierte Profile. Für inaktive Geräte Mesh-Bereinigung verwenden.")
             # Do not silently drop aliases that identify another profile on a peer.
             aliases = set().union(*(macs(p["before"]) for p in result)) - {req["mac"]}
             if aliases:

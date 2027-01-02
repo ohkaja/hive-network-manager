@@ -90,6 +90,41 @@ class Cleanup(unittest.TestCase):
             raw["modification_flags"]=""
             with self.assertRaises(router.Stop):cleanup.inspect(*args,dict(master=False,model="FRITZ!Repeater 1200",dhcp=False))
 
+    def mixed_delete(self, uid="landevice103"):
+        @contextmanager
+        def connect(b, password):
+            with simulation.connect(b, password) as c:
+                if b["host"].endswith(".2"):
+                    rows = c.rows
+                    c.rows = lambda: [router.compact_row(dict(r, flags="")) for r in rows()]
+                yield c
+        mock = patch.object(main, "connect", connect)
+        mock.start()
+        self.addCleanup(mock.stop)
+        mac = self.a[uid]["mac"]
+        targets = [dict(box=b["host"], uid=r["UID"], row=r) for b in main.status()["boxes"]
+                   for r in b["rows"] if r["mac"] == mac]
+        return main.dispatch(dict(action="preview", op="delete", mac=mac, targets=targets, with_dhcp=True))
+
+    def test_active_with_compact_peer(self):
+        plan = self.mixed_delete()
+        self.assertEqual([p["method"] for p in plan["preview"]], ["DELETE","SKIP"])
+        self.assertTrue(self.apply(plan)["ok"])
+        self.assertNotIn("landevice103", self.a)
+        self.assertIn("landevice203", self.b)
+
+    def test_reserved_with_compact_peer(self):
+        self.assertTrue(self.apply(self.mixed_delete("landevice105"))["ok"])
+        self.assertNotIn("landevice105", self.a)
+        self.assertIn("landevice205", self.b)
+
+    def test_compact_change_after_preview(self):
+        plan = self.mixed_delete()
+        self.b["landevice203"]["active"] = "0"
+        with self.assertRaises(router.Stop):
+            self.apply(plan)
+        self.assertIn("landevice103", self.a)
+
     def test_sources(self):
         raw=[dict(uid="n-1",device_name="Repeater",device_mac_address="02:00:00:00:00:01",is_meshed=True,mesh_role="slave"),
              dict(uid="n-2",device_mac_address=self.r["mac"],node_interfaces=[
